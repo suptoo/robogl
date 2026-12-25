@@ -1,0 +1,255 @@
+{
+ "mujoco": "4.2.0",
+ "rows": [
+  {
+   "id": "01",
+   "title": "Mass typed in grams without a unit",
+   "robogl": {
+    "code": "T102",
+    "severity": "error",
+    "when": "compile",
+    "message": "\"mass\" of Tube \"fore\" needs a unit, because a bare number could mean anything.",
+    "fix": "Write the unit next to the number, for example 250g.",
+    "line": 8
+   },
+   "urdf": "01.urdf",
+   "loader": "accepted"
+  },
+  {
+   "id": "02",
+   "title": "Joint limits typed in degrees without a unit",
+   "robogl": {
+    "code": "T102",
+    "severity": "error",
+    "when": "compile",
+    "message": "\"range\" of XM430 \"shoulder\" needs a unit, because a bare number could mean anything.",
+    "fix": "Write the unit next to the number, for example 30deg.",
+    "line": 5
+   },
+   "urdf": "02.urdf",
+   "loader": "accepted"
+  },
+  {
+   "id": "03",
+   "title": "Length typed in millimetres without a unit",
+   "robogl": {
+    "code": "T102",
+    "severity": "error",
+    "when": "compile",
+    "message": "\"length\" of Tube \"upper\" needs a unit, because a bare number could mean anything.",
+    "fix": "Write the unit next to the number, for example 12cm.",
+    "line": 6
+   },
+   "urdf": "03.urdf",
+   "loader": "accepted"
+  },
+  {
+   "id": "04",
+   "title": "Driving speed given to a motor that wants turning speed",
+   "robogl": {
+    "code": "T101",
+    "severity": "error",
+    "when": "compile",
+    "message": "\"speed\" of left has to be a turning speed, but this is a speed.",
+    "fix": "To turn driving speed into wheel spin, divide it by the wheel radius.",
+    "line": 9
+   },
+   "urdf": null,
+   "loader": "no place for it"
+  },
+  {
+   "id": "05",
+   "title": "Shoulder servo far too weak",
+   "robogl": {
+    "code": "B301",
+    "severity": "error",
+    "when": "compile",
+    "message": "\"shoulder\" needs 1.09Nm to hold its worst pose with the 100g payload, but MG90S stalls at 0.216Nm.",
+    "fix": "Use a stronger part, shorten what hangs on it, or lower the payload. It should have about 3.29Nm of stall torque.",
+    "line": 5
+   },
+   "urdf": "05.urdf",
+   "loader": "accepted"
+  },
+  {
+   "id": "06",
+   "title": "No battery",
+   "robogl": {
+    "code": "B303",
+    "severity": "error",
+    "when": "compile",
+    "message": "Bot has 2 motors but nothing to power them.",
+    "fix": "Add a supply inside the robot, for example: Bench12V supply   or   LiPo3S battery",
+    "line": 1
+   },
+   "urdf": null,
+   "loader": "no place for it"
+  },
+  {
+   "id": "07",
+   "title": "6 V servo wired to 12 V",
+   "robogl": {
+    "code": "B304",
+    "severity": "error",
+    "when": "compile",
+    "message": "\"wrist\" (MG996R) accepts 4.8V to 7.2V, and no supply here gives that. There is supply (12V).",
+    "fix": "Add a regulator: Regulator power6 { output: 6V; max_current: 8A }",
+    "line": 9
+   },
+   "urdf": null,
+   "loader": "no place for it"
+  },
+  {
+   "id": "08",
+   "title": "Battery cannot deliver the current",
+   "robogl": {
+    "code": "B305",
+    "severity": "error",
+    "when": "compile",
+    "message": "\"battery\" is rated for 1A, but the robot draws about 1.99A in ordinary use.",
+    "fix": "Choose a supply that can deliver more current.",
+    "line": 7
+   },
+   "urdf": null,
+   "loader": "no place for it"
+  },
+  {
+   "id": "09",
+   "title": "Arm on a base so light and narrow that it falls over",
+   "robogl": {
+    "code": "B306",
+    "severity": "error",
+    "when": "compile",
+    "message": "Bot falls over by itself: its centre of mass is 3.45cm outside its wheels and feet.",
+    "fix": "Move heavy parts to the middle, or widen the base.",
+    "line": 1
+   },
+   "urdf": "09.urdf",
+   "loader": "accepted"
+  },
+  {
+   "id": "10",
+   "title": "Link too thin for the load",
+   "robogl": {
+    "code": "B308",
+    "severity": "error",
+    "when": "compile",
+    "message": "Tube \"upper\" would break: 117MPa of bending stress in pla, which takes 50MPa.",
+    "fix": "Make it thicker, shorter or from a stronger material.",
+    "line": 6
+   },
+   "urdf": "10.urdf",
+   "loader": "accepted"
+  },
+  {
+   "id": "11",
+   "title": "Two wheels and no caster",
+   "robogl": {
+    "code": "B311",
+    "severity": "error",
+    "when": "compile",
+    "message": "Bot touches the floor in only two points, so it falls over.",
+    "fix": "Add a Caster or more wheels, or write `balances: yes` if a behavior keeps it upright.",
+    "line": 1
+   },
+   "urdf": "11.urdf",
+   "loader": "accepted"
+  },
+  {
+   "id": "12",
+   "title": "Casters as low as the wheels",
+   "robogl": {
+    "code": "B312",
+    "severity": "warning",
+    "when": "compile",
+    "message": "The casters in front of and behind the wheels of Bot are as low as the wheels, so they carry most of the weight and the wheels slip.",
+    "fix": "Raise both casters by about 2mm. The robot then rests on its wheels and one caster.",
+    "line": 5
+   },
+   "urdf": "12.urdf",
+   "loader": "accepted"
+  },
+  {
+   "id": "13",
+   "title": "Target farther away than the arm can reach",
+   "robogl": {
+    "code": "B309",
+    "severity": "error",
+    "when": "run",
+    "message": "bot.hand cannot reach this point. The closest it gets is 32cm away.",
+    "line": 14
+   },
+   "urdf": null,
+   "loader": "no place for it"
+  },
+  {
+   "id": "14",
+   "title": "Behaviour reads a position no sensor measures",
+   "robogl": {
+    "code": "S201",
+    "severity": "warning",
+    "when": "compile",
+    "message": "A real robot cannot know \"cube.position\": no sensor on the robot reports it.",
+    "fix": "Look at it with a camera (eye.find(cube)), or use the place you put it (cube.at).",
+    "line": 14
+   },
+   "urdf": null,
+   "loader": "no place for it"
+  },
+  {
+   "id": "15",
+   "title": "Driving a distance with motors that cannot measure it",
+   "robogl": {
+    "code": "S203",
+    "severity": "error",
+    "when": "compile",
+    "message": "bot cannot drive a distance, because its motors (Gear25D) have no encoders and it cannot tell how far it has gone.",
+    "fix": "Drive for a time instead: steer bot at 0.2m/s   then   wait 2s   then   stop",
+    "line": 9
+   },
+   "urdf": null,
+   "loader": "no place for it"
+  },
+  {
+   "id": "16",
+   "title": "Joint limits written backwards",
+   "robogl": {
+    "code": "T106",
+    "severity": "error",
+    "when": "compile",
+    "message": "\"range\" of XM430 \"shoulder\" goes from high to low.",
+    "fix": "Write the smaller value first.",
+    "line": 5
+   },
+   "urdf": "16.urdf",
+   "loader": "accepted"
+  },
+  {
+   "id": "17",
+   "title": "Two parts with the same name",
+   "robogl": {
+    "code": "T107",
+    "severity": "error",
+    "when": "compile",
+    "message": "This robot already has a part called \"upper\".",
+    "fix": "Give one of them another name.",
+    "line": 8
+   },
+   "urdf": "17.urdf",
+   "loader": "rejected: XML Error: repeated URDF name:"
+  },
+  {
+   "id": "18",
+   "title": "Negative mass",
+   "robogl": {
+    "code": "T106",
+    "severity": "error",
+    "when": "compile",
+    "message": "The mass of \"fore\" has to be more than zero.",
+    "line": 8
+   },
+   "urdf": "18.urdf",
+   "loader": "rejected: Error: mass and inertia of moving bodies must be larger than mjMINVAL"
+  }
+ ]
+}

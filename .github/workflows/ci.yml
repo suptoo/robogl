@@ -1,0 +1,46 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+      - name: Reference is up to date
+        run: node scripts/gen-docs.mjs && git diff --exit-code docs/REFERENCE.md
+      - uses: actions/upload-artifact@v4
+        with: { name: robogl-studio, path: dist/studio/index.html }
+  # The same program must give the same bits on every system.
+  replay:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, macos-latest, windows-latest], node: [20, 22, 24] }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ matrix.node }}' }
+      - run: npm ci --ignore-scripts
+      - run: node scripts/build.mjs --no-studio
+      - run: node scripts/replay-all.mjs
+  physics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: pip install mujoco==4.2.0 numpy
+      - run: npm ci --ignore-scripts
+      - run: node scripts/build.mjs --no-studio
+      - run: node research/mujoco/dump.mjs && python research/mujoco/compare.py
+      - run: node research/mistakes/run.mjs && python research/mistakes/load.py

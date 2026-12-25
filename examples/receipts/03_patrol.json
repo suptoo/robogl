@@ -1,0 +1,13 @@
+{
+  "robogl": "0.1.0",
+  "source": "5a8fdb6946c613fdad181c928fb1860b3332f9a24580a31314ea837d38263bea",
+  "runs": [
+    {
+      "verify": "it comes home without touching anything",
+      "seed": 1,
+      "passed": true,
+      "time": 27.725,
+      "trace": "a75c0bfd592be7ed654d10226fe65b728dff01b8fc12f5c9540089758f91b5ea"
+    }
+  ]
+}

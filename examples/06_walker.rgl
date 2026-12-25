@@ -1,0 +1,36 @@
+// Quad-8 trots: opposite legs swing together.
+scene Field { Quad8 dog }
+
+fn swing(phase) = sin(phase * 360deg)
+
+behavior trot(steps = 14, period = 0.4s, stride = 12deg, lift = 10deg) {
+  let t0 = time
+  while time - t0 < steps * period {
+    let p = (time - t0) / period
+    let a = swing(p)
+    let b = swing(p + 0.5)
+    dog.hip_fl.angle = 35deg + stride * a
+    dog.hip_rr.angle = 35deg + stride * a
+    dog.hip_fr.angle = 35deg + stride * b
+    dog.hip_rl.angle = 35deg + stride * b
+    dog.knee_fl.angle = -70deg - lift * max(0, swing(p + 0.25))
+    dog.knee_rr.angle = -70deg - lift * max(0, swing(p + 0.25))
+    dog.knee_fr.angle = -70deg - lift * max(0, swing(p + 0.75))
+    dog.knee_rl.angle = -70deg - lift * max(0, swing(p + 0.75))
+  }
+  wait 0.5s
+}
+
+verify "it walks and stays on its feet" {
+  run trot
+  always dog.tilt < 12deg
+  finally dog.position.x > 80cm
+  always dog.height > 7cm
+}
+
+panel {
+  title "Quad-8"
+  button "Trot" runs trot
+  button "Small steps" runs trot(stride: 7deg, period: 0.3s)
+  chart "Tilt" shows dog.tilt
+}

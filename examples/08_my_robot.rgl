@@ -1,0 +1,39 @@
+// Make a ready-made robot your own: longer reach, a stronger elbow, a bigger hand.
+part WideHand: Gripper { opening: 9cm; finger: 6cm; force: 14N; voltage: 6V..12.6V; mass: 110g; color: teal }
+
+robot LongArm: Arm1 {
+  payload: 150g
+  upper.length: 19cm
+  fore.length: 16cm
+  upper.diameter: 30mm
+  swap elbow for XM430
+  swap hand for WideHand
+  Block ballast on pedestal { size: (14cm, 14cm, 2cm); at: bottom; mass: 1kg; color: black }
+}
+
+scene Moonbase {
+  gravity: 0.165gee
+  LongArm arm
+  Box rock { size: (6cm, 5cm, 4cm); mass: 400g; at: (30cm, 0, 0); color: gray }
+}
+
+behavior lift_rock {
+  open arm.hand
+  move arm.hand to rock.at + (0, 0, 12cm) facing down
+  move arm.hand to rock.at + (0, 0, 2cm) facing down over 1.5s
+  close arm.hand
+  move arm.hand to rock.at + (0, 0, 20cm) facing down over 2s
+  wait 1s
+}
+
+verify "a 400 g rock is easy on the Moon" {
+  run lift_rock
+  finally rock.height > 15cm
+  always arm.shoulder.load < 40%
+}
+
+panel {
+  title "Long arm on the Moon"
+  button "Lift the rock" runs lift_rock
+  chart "Shoulder effort" shows arm.shoulder.load
+}

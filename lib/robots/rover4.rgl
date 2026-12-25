@@ -1,0 +1,16 @@
+/// Rover-4: a four-wheel robot car from kit parts. No encoders, so it drives by time and by distance sensor.
+robot Rover4 {
+  Block deck {
+    size: (20cm, 12cm, 1cm); mass: 180g; color: orange
+
+    TTMotor front_left  { at: (7cm, 5cm, -1.6cm);  KitWheel w1 }
+    TTMotor front_right { at: (7cm, -5cm, -1.6cm); KitWheel w2 }
+    TTMotor rear_left   { at: (-7cm, 5cm, -1.6cm);  KitWheel w3 }
+    TTMotor rear_right  { at: (-7cm, -5cm, -1.6cm); KitWheel w4 }
+
+    LiPo2S battery { at: (-3cm, 0, 1.4cm) }
+    Buck6V regulator { at: (5cm, -3cm, 1.2cm) }
+    Esp32 brain { at: (5cm, 2cm, 1.2cm) }
+    Ultrasonic sonar { at: (10cm, 0, 2.5cm); aim: forward }
+  }
+}

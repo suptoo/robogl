@@ -1,0 +1,45 @@
+// AMR-2 drives a square between boxes using only its wheel encoders and gyro.
+scene Warehouse {
+  Amr2 amr
+  Box shelf_a { size: (60cm, 30cm, 40cm); at: (1m, 1m, 0); color: brown }
+  Box shelf_b { size: (30cm, 30cm, 60cm); at: (1m, -80cm, 0); color: brown }
+  Marker start { at: (0, 0, 0); diameter: 30cm; color: green }
+}
+
+let side = 2m
+
+behavior patrol(speed = 0.5m/s) {
+  drive amr to (side, 0, 0) at speed
+  drive amr to (side, side, 0) at speed
+  drive amr to (0, side, 0) at speed
+  drive amr to (0, 0, 0) at speed
+  turn amr to 0deg
+}
+
+verify "it comes home without touching anything" {
+  run patrol
+  limit: 60s
+  never amr.collided
+  never amr.tipped
+  eventually distance(amr, (side, side, 0)) < 15cm
+  finally distance(flat(amr), start.at) < 10cm
+  finishes by 40s
+}
+
+stress "worn tyres, bumps and a heavy load" {
+  runs: 16
+  vary floor.grip from 0.3 to 1.0
+  vary amr.chassis.mass from 1.2kg to 3.4kg
+  vary amr.tyre_l.diameter from 89mm to 91mm
+  require: 90%
+}
+
+panel {
+  title "AMR-2"
+  button "Patrol" runs patrol
+  button "Patrol fast" runs patrol(speed: 0.8m/s)
+  joystick "Drive" steers amr
+  gauge "Battery" shows amr.battery from 0% to 100%
+  number "Nearest obstacle" shows amr.lidar.nearest
+  chart "Odometry error" shows distance(amr.odometry, flat(amr))
+}

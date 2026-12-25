@@ -1,0 +1,31 @@
+/// Mate-6: a mobile base that carries an arm.
+robot Mate6: Amr2 {
+  payload: 60g
+  chassis.size: (30cm, 24cm, 7cm)
+  chassis.mass: 4kg
+  left.at: (0, 8cm, -1.2cm)
+  right.at: (0, -8cm, -1.2cm)
+  front_ball.at: (13cm, 0, -4.5cm)
+  rear_ball.at: (-13cm, 0, -4.5cm)
+  lidar.at: (11cm, 0, 5.7cm)
+
+  ST3215 waist on chassis {
+    axis: up; range: -170deg..170deg; color: silver; at: (-2cm, 0, 5.2cm)
+
+    XM430 shoulder {
+      axis: side; range: -20deg..130deg; home: 0deg
+
+      Tube upper { length: 15cm; diameter: 22mm; color: white
+        ST3215 elbow { axis: side; range: -5deg..150deg; home: 90deg; color: silver
+          Tube fore { length: 12cm; diameter: 18mm; color: white
+            ST3215 wrist { axis: side; range: -110deg..110deg; home: 60deg; color: silver
+              RobotHand hand
+            }
+          }
+        }
+      }
+    }
+  }
+  Tube mast on chassis { at: (-12cm, 0, 3.5cm); length: 42cm; diameter: 8mm; wall: 1mm; material: carbon; color: graphite }
+  Camera eye on mast { aim: (0.6, 0, -1); view: 90deg; color: black }
+}

@@ -1,0 +1,28 @@
+// How far can you push it? A stress test that is expected to find the limit.
+// Run it and read the last line: RoboGL names the cause of the failures.
+scene Bench {
+  Arm1 arm
+  Box weight { size: 4cm; mass: 100g; at: (22cm, 0, 0); color: purple }
+}
+
+behavior lift {
+  open arm.hand
+  move arm.hand to weight.at + (0, 0, 10cm) facing down
+  move arm.hand to weight.at + (0, 0, 2cm) facing down over 1s
+  close arm.hand
+  move arm.hand to weight.at + (0, 0, 16cm) facing down over 2s
+}
+
+verify "it lifts the weight" {
+  run lift
+  finally weight.height > 12cm
+}
+
+stress "from 100 g to 3 kg" {
+  runs: 20
+  vary weight.mass from 100g to 3kg
+  vary weight.grip from 0.4 to 0.8
+  require: 30%
+}
+
+panel { title "How much can it lift?"  button "Lift" runs lift  chart "Effort" shows arm.shoulder.load, arm.elbow.load }

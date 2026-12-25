@@ -1,0 +1,27 @@
+/// Quad-8: a four-legged walker with two servos per leg.
+robot Quad8 {
+  Block trunk {
+    size: (22cm, 11cm, 5cm); mass: 350g; color: yellow
+
+    ST3215 hip_fl { at: (9cm, 7cm, 0);  aim: down; axis: side; range: -70deg..70deg; home: 35deg
+      Tube thigh_fl { length: 8cm; diameter: 16mm; color: graphite
+        ST3215 knee_fl { axis: side; range: -130deg..5deg; home: -70deg
+          Tube shin_fl { length: 9cm; diameter: 14mm; color: graphite; Foot foot_fl } } } }
+    ST3215 hip_fr { at: (9cm, -7cm, 0); aim: down; axis: side; range: -70deg..70deg; home: 35deg
+      Tube thigh_fr { length: 8cm; diameter: 16mm; color: graphite
+        ST3215 knee_fr { axis: side; range: -130deg..5deg; home: -70deg
+          Tube shin_fr { length: 9cm; diameter: 14mm; color: graphite; Foot foot_fr } } } }
+    ST3215 hip_rl { at: (-9cm, 7cm, 0);  aim: down; axis: side; range: -70deg..70deg; home: 35deg
+      Tube thigh_rl { length: 8cm; diameter: 16mm; color: graphite
+        ST3215 knee_rl { axis: side; range: -130deg..5deg; home: -70deg
+          Tube shin_rl { length: 9cm; diameter: 14mm; color: graphite; Foot foot_rl } } } }
+    ST3215 hip_rr { at: (-9cm, -7cm, 0); aim: down; axis: side; range: -70deg..70deg; home: 35deg
+      Tube thigh_rr { length: 8cm; diameter: 16mm; color: graphite
+        ST3215 knee_rr { axis: side; range: -130deg..5deg; home: -70deg
+          Tube shin_rr { length: 9cm; diameter: 14mm; color: graphite; Foot foot_rr } } } }
+
+    LiPo3S battery { at: bottom }
+    Esp32 brain { at: top }
+    Imu gyro { at: center }
+  }
+}

@@ -1,0 +1,36 @@
+// Rover-4 has cheap motors without encoders. It cannot measure how far it drives,
+// so it steers by its distance sensor instead.
+scene Room {
+  Rover4 rover { at: (-60cm, 0, 0) }
+  Box wall_n { size: (3m, 5cm, 25cm); at: (0, 1.2m, 0) }
+  Box wall_s { size: (3m, 5cm, 25cm); at: (0, -1.2m, 0) }
+  Box wall_e { size: (5cm, 2.4m, 25cm); at: (1.5m, 0, 0) }
+  Box wall_w { size: (5cm, 2.4m, 25cm); at: (-1.5m, 0, 0) }
+  Box crate { size: (30cm, 30cm, 25cm); at: (50cm, 10cm, 0); color: orange }
+}
+
+behavior wander {
+  every 50ms {
+    if rover.sonar.distance > 45cm {
+      steer rover at 0.35m/s
+    } else {
+      steer rover at -0.1m/s turning 200deg/s
+    }
+  }
+}
+
+verify "it wanders for 20 seconds and never hits a wall" {
+  run wander
+  limit: 20s
+  never rover.collided
+  eventually rover.speed > 0.2m/s
+  always rover.tilt < 10deg
+}
+
+panel {
+  title "Rover-4"
+  button "Wander" runs wander
+  joystick "Drive" steers rover
+  gauge "Sonar" shows rover.sonar.distance from 0m to 2m
+  chart "Speed" shows rover.speed
+}

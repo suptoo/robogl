@@ -1,0 +1,13 @@
+{
+  "robogl": "0.1.0",
+  "source": "a556860e29c5393e87653c5cce8397443f60a0382ae52213053c8faf65740a41",
+  "runs": [
+    {
+      "verify": "it wanders for 20 seconds and never hits a wall",
+      "seed": 1,
+      "passed": true,
+      "time": 20,
+      "trace": "10700221892bbbb304c1d0aa22310673dd9daa7cc3c8281e8a02ea1930484bfa"
+    }
+  ]
+}

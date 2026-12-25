@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RoboGL Studio</title>
+<meta name="claude:search" content="RoboGL Studio, an editor and physics simulator for the RoboGL robot language. Write a robot's body, behavior and proof in one program, watch it move in 3D on a cutting-mat floor, drag parts from a shelf, change them in an inspector that rewrites the code, and run checks and stress tests. Similar to a robotics playground or simulator such as Webots, in the browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<!--CSS-->
+</head>
+<body>
+<header>
+  <strong class="mark">RoboGL</strong>
+  <label class="pick"><span class="sr">Program</span><select id="example"></select></label>
+  <span class="grow"></span>
+  <button id="verify" class="go">Run checks</button>
+  <button id="stress">Stress test</button>
+  <details id="export"><summary>Copy</summary><div class="menu"></div></details>
+</header>
+<main>
+  <section id="view" aria-label="3D view">
+    <div id="stage"></div>
+    <div id="banner" role="status" hidden></div>
+    <div id="transport">
+      <button id="play" aria-label="Pause"></button>
+      <button id="reset" aria-label="Start again"></button>
+      <select id="speed" aria-label="Speed"><option value="0.25">¼ speed</option><option value="1" selected>Real time</option><option value="3">3x speed</option></select>
+      <output id="clock">0.0 s</output>
+    </div>
+    <p id="nogl" hidden>This browser cannot draw 3D graphics (WebGL is off). The code, checks and stress tests still work.</p>
+  </section>
+  <section id="code" data-tab="code" aria-label="Program"></section>
+  <nav id="tabs" role="tablist">
+    <button role="tab" data-to="code">Code</button><button role="tab" data-to="control">Control</button><button role="tab" data-to="checks">Checks</button><button role="tab" data-to="parts">Parts</button><button role="tab" data-to="part">Inspect</button>
+  </nav>
+  <section id="control" data-tab="control" aria-label="Control panel"></section>
+  <section id="checks" data-tab="checks" aria-label="Checks"></section>
+  <section id="parts" data-tab="parts" aria-label="Parts shelf"></section>
+  <section id="part" data-tab="part" aria-label="Selected part"></section>
+</main>
+<div id="toast" role="status"></div>
+<!--JS-->
+</body>
+</html>

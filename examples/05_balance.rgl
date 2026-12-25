@@ -1,0 +1,42 @@
+// A robot on two wheels falls over unless something catches it 200 times a second.
+scene Hall {
+  Balance2 bot
+}
+
+behavior balance {
+  let r = bot.tyre_l.diameter / 2
+  let v = 0m/s
+  every 5ms {
+    let lean = bot.gyro.pitch
+    let rate = bot.gyro.pitch_rate
+    let x = (bot.left.turned + bot.right.turned) / 2 * r
+
+    // lean back a little when it is too far forward or too fast
+    let aim = clamp(-5deg * (x / 1m) - 7deg * (v / 1m/s), -6deg, 6deg)
+    // speed up in the direction it is falling, so the wheels get back under the body
+    let push = (lean - aim) * 45m/s^2 + rate * 7m/s
+
+    v = clamp(v + push * 5ms, -1.2m/s, 1.2m/s)
+    steer bot at v
+  }
+}
+
+verify "it stays up for ten seconds" {
+  run balance
+  limit: 10s
+  always bot.tilt < 12deg
+  always distance(flat(bot), (0, 0, 0)) < 40cm
+}
+
+stress "with extra weight up high" {
+  runs: 12
+  vary bot.body.mass from 350g to 900g
+  vary bot.gyro.noise from 0.1deg to 0.6deg
+  require: 90%
+}
+
+panel {
+  title "Balance-2"
+  button "Balance" runs balance
+  chart "Lean" shows bot.gyro.pitch
+}

@@ -1,0 +1,49 @@
+// The RoboGL parts shelf.
+//
+// Every part is an ordinary `part` declaration, so you can copy one, change the numbers and
+// have your own. "source" says where the numbers come from. Parts marked "typical" use the
+// values commonly printed for that model; clones differ, so measure yours before you trust them.
+
+/// Tiny plastic-gear hobby servo.
+part SG90: Servo { stall: 1.8kgcm; speed: 600deg/s; voltage: 4.8V..6V; at_voltage: 4.8V; stall_current: 0.65A; idle_current: 100mA; mass: 9g; size: (23mm, 12mm, 27mm); rotor: 0.0002; droop: 5deg; source: "typical hobby datasheet"; color: blue }
+/// Tiny metal-gear hobby servo.
+part MG90S: Servo { stall: 2.2kgcm; speed: 750deg/s; voltage: 4.8V..6V; at_voltage: 6V; stall_current: 0.8A; idle_current: 120mA; mass: 13.4g; size: (23mm, 12mm, 28mm); rotor: 0.0002; droop: 4deg; source: "typical hobby datasheet"; color: graphite }
+/// The classic standard-size metal-gear hobby servo.
+part MG996R: Servo { stall: 11kgcm; speed: 428deg/s; voltage: 4.8V..7.2V; at_voltage: 6V; stall_current: 2.5A; idle_current: 200mA; mass: 55g; size: (40mm, 20mm, 43mm); rotor: 0.002; droop: 4deg; source: "typical hobby datasheet"; color: graphite }
+/// A stronger digital hobby servo.
+part DS3218: Servo { stall: 21.5kgcm; speed: 428deg/s; voltage: 4.8V..6.8V; at_voltage: 6.8V; stall_current: 2.5A; idle_current: 150mA; mass: 60g; size: (40mm, 20mm, 40mm); rotor: 0.003; droop: 3deg; source: "typical hobby datasheet"; color: graphite }
+/// Serial bus servo with position, speed and load feedback. 12 V version.
+part ST3215: Servo { stall: 30kgcm; speed: 45rpm; voltage: 6V..12.6V; at_voltage: 12V; stall_current: 2.7A; idle_current: 200mA; mass: 55g; size: (45mm, 25mm, 35mm); rotor: 0.01; droop: 1deg; feedback: yes; source: "docs.waveshare.com/ST3215_Servo"; color: graphite }
+/// Precise smart servo from ROBOTIS.
+part XL430: Servo { stall: 1.5Nm; speed: 61rpm; voltage: 6.5V..12V; at_voltage: 12V; stall_current: 1.4A; idle_current: 50mA; mass: 57g; size: (29mm, 34mm, 47mm); rotor: 0.008; droop: 1deg; feedback: yes; source: "typical, see emanual.robotis.com"; color: graphite }
+/// Stronger smart servo from ROBOTIS.
+part XM430: Servo { stall: 4.1Nm; speed: 46rpm; voltage: 10V..14.8V; at_voltage: 12V; stall_current: 2.3A; idle_current: 50mA; mass: 82g; size: (29mm, 34mm, 47mm); rotor: 0.02; droop: 0.7deg; feedback: yes; source: "ROBOTIS XM430-W350 brochure"; color: graphite }
+
+/// The yellow motor from every robot-car kit. No encoder.
+part TTMotor: Motor { stall: 0.8kgcm; speed: 200rpm; voltage: 3V..6V; at_voltage: 6V; stall_current: 1A; idle_current: 160mA; mass: 30g; diameter: 22mm; length: 37mm; rotor: 0.0003; source: "typical kit datasheet"; color: yellow }
+/// Pololu 25D 20.4:1, medium power.
+part Gear25D: Motor { stall: 3.2kgcm; speed: 380rpm; voltage: 6V..13V; at_voltage: 12V; stall_current: 1.8A; idle_current: 80mA; mass: 85g; diameter: 25mm; length: 50mm; rotor: 0.0004; source: "pololu.com/product/3227"; color: silver }
+/// Pololu 37D 50:1 with encoder.
+part Gear37D: Motor { stall: 21kgcm; speed: 200rpm; voltage: 6V..13V; at_voltage: 12V; stall_current: 5.5A; idle_current: 200mA; mass: 205g; diameter: 37mm; length: 70mm; encoder: yes; rotor: 0.003; source: "pololu.com/product/4753"; color: silver }
+/// Pololu 37D 30:1 with encoder. Faster, less torque.
+part Gear37DFast: Motor { stall: 14kgcm; speed: 330rpm; voltage: 6V..13V; at_voltage: 12V; stall_current: 5.5A; idle_current: 200mA; mass: 200g; diameter: 37mm; length: 68mm; encoder: yes; rotor: 0.0011; source: "pololu.com/product/2823"; color: silver }
+
+part LiPo2S: Battery { voltage: 7.4V; capacity: 1500mAh; max_current: 30A; mass: 90g; size: (88mm, 34mm, 16mm); color: blue }
+part LiPo3S: Battery { voltage: 11.1V; capacity: 2200mAh; max_current: 55A; mass: 185g; size: (105mm, 34mm, 25mm); color: blue }
+part AAx4: Battery { voltage: 6V; capacity: 2000mAh; max_current: 2A; mass: 100g; size: (62mm, 58mm, 16mm); resistance: 0.6ohm; color: black }
+part Bench12V: WallSupply { voltage: 12V; max_current: 15A }
+part Bench6V: WallSupply { voltage: 6V; max_current: 10A }
+part Buck6V: Regulator { output: 6V; max_current: 8A }
+part Buck5V: Regulator { output: 5V; max_current: 5A }
+
+part Esp32: Board { mass: 10g; size: (55mm, 28mm, 12mm); voltage: 5V..14V; draw: 0.8W; color: black }
+part RaspberryPi5: Board { mass: 46g; size: (85mm, 56mm, 18mm); voltage: 4.8V..5.3V; draw: 8W; color: green }
+
+part WideCamera: Camera { view: 102deg }
+part RpLidar: Lidar { reach: 12m; color: black }
+part Ultrasonic: Distance { reach: 4m; cone: 25deg; noise: 4mm; color: blue }
+part LaserRange: Distance { reach: 2m; noise: 3mm; size: (13mm, 18mm, 4mm); mass: 2g; color: purple }
+
+part KitWheel: Wheel { diameter: 65mm; width: 26mm; mass: 35g; color: black }
+part BigWheel: Wheel { diameter: 90mm; width: 20mm; mass: 60g; color: black }
+part RobotHand: Gripper { opening: 60mm; force: 12N; voltage: 6V..12.6V; color: orange }

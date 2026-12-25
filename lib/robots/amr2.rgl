@@ -1,0 +1,20 @@
+/// AMR-2: a two-wheeled mobile robot with a lidar, encoders and a gyro.
+robot Amr2 {
+  payload: 2kg
+  climb: 5deg
+
+  Block chassis {
+    size: (26cm, 20cm, 6cm); mass: 1.4kg; color: teal
+
+    Gear37D left  { at: (0, 6cm, -1cm);  BigWheel tyre_l }
+    Gear37D right { at: (0, -6cm, -1cm); BigWheel tyre_r }
+    // the casters hang 2 mm above the floor so that the wheels keep their grip
+    Caster front_ball { at: (11cm, 0, -4.3cm) }
+    Caster rear_ball  { at: (-11cm, 0, -4.3cm) }
+
+    LiPo3S battery { at: (-6cm, 0, -1.5cm) }
+    Esp32 brain    { at: (0, 0, 3.6cm) }
+    Imu gyro       { at: (4cm, 0, 3.2cm) }
+    RpLidar lidar  { at: (7cm, 0, 5.2cm) }
+  }
+}

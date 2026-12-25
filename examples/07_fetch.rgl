@@ -1,0 +1,41 @@
+// Mate-6 drives to a table, finds a can with its camera, takes it and brings it back.
+scene Kitchen {
+  Mate6 mate
+  Box table { size: (30cm, 60cm, 14cm); at: (1.5m, 0, 0); color: cream }
+  Can soda { diameter: 4cm; height: 9cm; mass: 45g; at: (1.42m, 2cm, 14cm); color: red }
+  Marker home { at: (0, 0, 0); diameter: 40cm }
+}
+
+behavior fetch {
+  open mate.hand
+  drive mate forward 1.12m at 0.4m/s
+  wait until mate.eye.sees(soda) for up to 2s
+
+  let can = mate.eye.find(soda)
+  let ahead = flat(can - mate.odometry)      // from the robot towards the can
+  let near = ahead / length(ahead)           // the same direction, one long
+
+  move mate.hand to can - near * 9cm facing near
+  move mate.hand to can facing near over 1.2s
+  close mate.hand
+  if not mate.hand.holding { fail "Missed the can." }
+
+  move mate.hand to can + (0, 0, 5cm) facing near over 1s
+  drive mate back 1.12m at 0.3m/s
+}
+
+verify "the can comes home" {
+  run fetch
+  limit: 40s
+  finally holds(mate.hand, soda)
+  finally distance(flat(mate), home.at) < 8cm
+  never mate.tipped
+  never mate.collided
+}
+
+panel {
+  title "Mate-6"
+  button "Fetch the can" runs fetch
+  joystick "Drive" steers mate
+  lamp "Holding" shows mate.hand.holding
+}

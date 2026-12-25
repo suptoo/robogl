@@ -1,0 +1,43 @@
+/// Arm-1: a desk-top arm with five joints and a hand. Reaches about 36 cm.
+robot Arm1 {
+  payload: 100g
+
+  Block pedestal {
+    size: (14cm, 14cm, 5cm); mass: 1.6kg; anchored: yes; color: graphite
+
+    ST3215 waist {
+      axis: up; range: -170deg..170deg; color: silver
+
+      XM430 shoulder {
+        axis: side; range: -20deg..115deg; home: 0deg
+
+        Tube upper {
+          length: 15cm; diameter: 25mm; color: white
+
+          ST3215 elbow {
+            axis: side; range: -5deg..150deg; home: 60deg; color: silver
+
+            Tube fore {
+              length: 13cm; diameter: 20mm; color: white
+
+              ST3215 wrist {
+                axis: side; range: -110deg..110deg; home: 60deg; color: silver
+
+                ST3215 roll {
+                  axis: up; range: -170deg..170deg; color: silver
+
+                  RobotHand hand
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // the camera looks down at the desk from a thin mast behind the arm
+  Tube mast on pedestal { at: (-6cm, 0, 2.5cm); length: 42cm; diameter: 8mm; wall: 1mm; material: carbon; color: graphite }
+  Camera eye on mast { aim: (0.45, 0, -1); view: 90deg; color: black }
+  Bench12V supply
+}

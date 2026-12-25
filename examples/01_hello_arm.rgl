@@ -1,0 +1,37 @@
+// Your first robot: one servo, one stick. Change a number and run it again.
+robot Waver {
+  Block base {
+    size: 8cm; mass: 800g; anchored: yes; color: teal
+
+    MG996R shoulder {
+      axis: side; range: -90deg..90deg
+
+      Tube stick { length: 20cm; diameter: 12mm; color: orange }
+    }
+  }
+  Bench6V supply
+}
+
+scene Desk { Waver bot }
+
+behavior wave {
+  repeat 2 times {
+    turn bot.shoulder to 50deg over 0.8s
+    turn bot.shoulder to -50deg over 0.8s
+  }
+  turn bot.shoulder to 0deg
+}
+
+verify "it waves without straining" {
+  run wave
+  eventually bot.shoulder.angle > 40deg
+  always bot.shoulder.load < 60%
+  finally abs(bot.shoulder.angle) < 5deg
+}
+
+panel {
+  title "Waver"
+  button "Wave" runs wave
+  slider "Shoulder" sets bot.shoulder.angle
+  chart "Angle" shows bot.shoulder.angle
+}

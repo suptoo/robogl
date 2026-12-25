@@ -1,0 +1,56 @@
+// Arm-1 finds a cube with its camera, picks it up and puts it in a tray.
+scene Table {
+  Arm1 arm
+  Box cube { size: 3cm; mass: 60g; at: (24cm, 8cm, 0); color: orange }
+  Marker tray { at: (16cm, -18cm, 0); diameter: 9cm; color: green }
+}
+
+let above = 9cm
+
+behavior pick_and_place {
+  open arm.hand
+  let spot = arm.eye.find(cube)
+  move arm.hand to spot + (0, 0, above) facing down
+  move arm.hand to spot facing down over 1s
+  close arm.hand
+  if not arm.hand.holding { fail "The hand closed on nothing." }
+
+  move arm.hand to spot + (0, 0, above) facing down over 1s
+  move arm.hand to tray.at + (0, 0, above) facing down over 2s
+  move arm.hand to tray.at + (0, 0, 2cm) facing down over 1s
+  open arm.hand
+  move arm.hand to tray.at + (0, 0, above) facing down over 1s
+}
+
+verify "the cube ends up in the tray" {
+  run pick_and_place
+  limit: 25s
+  eventually cube.height > 7cm by 10s
+  finally distance(flat(cube), flat(tray)) < 2cm
+  finally cube.speed < 1cm/s
+  always arm.shoulder.load < 70%
+  never arm.overloaded
+  finishes by 20s
+}
+
+stress "it still works when the world is not perfect" {
+  of "the cube ends up in the tray"
+  runs: 24
+  vary cube.at by 1.5cm
+  vary cube.mass from 20g to 150g
+  vary cube.grip from 0.3 to 0.9
+  vary floor.grip from 0.4 to 1.0
+  vary arm.upper.length by 2mm
+  require: 90%
+}
+
+panel {
+  title "Arm-1"
+  button "Pick and place" runs pick_and_place
+  slider "Waist" sets arm.waist.angle
+  slider "Shoulder" sets arm.shoulder.angle
+  slider "Elbow" sets arm.elbow.angle
+  slider "Hand" sets arm.hand.width
+  lamp "Holding" shows arm.hand.holding
+  chart "Effort" shows arm.shoulder.load, arm.elbow.load
+}

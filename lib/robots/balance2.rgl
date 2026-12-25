@@ -1,0 +1,14 @@
+/// Balance-2: a two-wheeled robot that falls over unless its behavior keeps it upright.
+robot Balance2 {
+  balances: yes
+
+  Block body {
+    size: (6cm, 14cm, 18cm); mass: 500g; color: purple
+
+    Gear37DFast left  { at: (0, 4cm, -9cm);  BigWheel tyre_l }
+    Gear37DFast right { at: (0, -4cm, -9cm); BigWheel tyre_r }
+    LiPo3S battery { at: (0, 0, 7cm); turn: (0, 0, 90deg) }
+    Esp32 brain { at: front; aim: forward }
+    Imu gyro { at: (0, 0, 0) }
+  }
+}

@@ -11,6 +11,7 @@ import type { Interp, Task } from '../runtime/interp';
 import type { RobotRt, Sim } from '../runtime/sim';
 import { EXAMPLES } from '../stdlib.gen';
 import { Check, receipt, stress, type StressResult, type StressRun, type VerifyResult } from '../verify/verify';
+import { tell, why, type Explanation } from '../verify/why';
 import { Editor } from './editor';
 import { fromLibrary, insertPart, removePart, setProp, swapPart, type Target } from './edits';
 import { Viewport, type Pick } from './viewport';
@@ -19,17 +20,20 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 type Kid = Node | string | null | undefined | false;
 function h(tag: string, props: Record<string, any> = {}, ...kids: Kid[]): HTMLElement {
   const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'class') e.className = v; else if (k in e && k !== 'list') (e as any)[k] = v; else e.setAttribute(k, v);
+  for (const [k, v] of Object.entries(props)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'class') e.className = v; else if (k in e && k !== 'list' && k !== 'style') (e as any)[k] = v; else e.setAttribute(k, v);
   for (const k of kids) if (k) e.append(k); return e;
 }
 const icon = (d: string) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); const p = document.createElementNS(s.namespaceURI!, 'path') as SVGPathElement; p.setAttribute('d', d); s.append(p); return s; };
 const ICON = { play: 'M7 4l13 8-13 8z', pause: 'M6 4h4v16H6zM14 4h4v16h-4z', again: 'M12 5V1L6 6l6 5V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z', yes: 'M4 12l5 6L20 6', no: 'M5 5l14 14M19 5L5 19', wait: 'M5 12h14' };
 const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 
+/** The bundled code of worker.ts, put in by the build script. */
+declare const __WORKER__: string;
 // ---- state ------------------------------------------------------------------
 const FILE = 'program.rgl', NAMES: Record<string, string> = { '01_hello_arm': 'Hello arm', '02_pick_and_place': 'Pick and place', '03_patrol': 'Patrol', '04_avoid': 'Avoid walls', '05_balance': 'Balance', '06_walker': 'Walker', '07_fetch': 'Fetch a can', '08_my_robot': 'My own arm', '09_limits': 'Find the limit' };
 let project: Project, good: Project, sim: Sim | null = null, interp: Interp | null = null, tasks: { name: string; task: Task }[] = [], playing = true, speed = 1, picked: Target | null = null, pickedObject: string | null = null;
 let check: Check | null = null, queue: Check[] = [], results: VerifyResult[] = [], stressing: { gen: Generator<StressRun, StressResult, void>; runs: StressRun[]; title: string; total: number } | null = null, stressed: StressResult[] = [], openRun: StressRun | null = null;
+let finder: { worker?: Worker; title: string; progress: number } | null = null, found: { title: string; x?: Explanation } | null = null;
 let view: Viewport | null = null, editor: Editor, tab = 'control';
 const simulable = (p: Project) => !p.diagnostics.some((d) => d.severity === 'error' && !d.code.startsWith('B')) && !!p.scene();
 
@@ -39,7 +43,7 @@ function banner(t: string | null, kind = '') { const b = $('banner'); b.hidden =
 function compile(source: string, opt: { frame?: boolean } = {}) {
   project = new Project(source, FILE); editor?.problems(project.diagnostics, FILE);
   store.set('robogl.program', source); (window as any).claude?.hot?.snapshot?.(() => ({ program: source }));
-  results = []; stressed = []; check = null; queue = []; stressing = null; openRun = null;
+  results = []; stressed = []; check = null; queue = []; stressing = null; openRun = null; forget();
   const e = project.diagnostics.filter((d) => d.severity === 'error');
   if (simulable(project)) { good = project; restart(opt.frame); } else banner(`Line ${e[0]?.span.line ?? 1}: ${e[0]?.message ?? 'Add a scene to see something.'}`, 'bad');
   if (simulable(project)) banner(e.length ? `${e[0].message} You can still watch what happens.` : null, 'bad');
@@ -57,6 +61,29 @@ function runBehavior(name: string, args: Expr[] = [], named: { name: string; val
   tasks = [{ name, task: interp.run(name, args.map((a) => evaluate(a, env)), Object.fromEntries(named.map((n) => [n.name, evaluate(n.value, env)]))) }]; play(true); banner(null);
 }
 function play(on: boolean) { playing = on; const b = $('play'); b.replaceChildren(icon(on ? ICON.pause : ICON.play)); b.setAttribute('aria-label', on ? 'Pause' : 'Play'); }
+
+function forget() { finder?.worker?.terminate(); finder = null; found = null; }
+/** Finds out, by experiment, which number or part made a check fail. */
+function findWhy(title: string) {
+  forget(); const me = finder = { title, progress: 0 } as NonNullable<typeof finder>;
+  const progress = (x: number) => { me.progress = x; const b = document.getElementById('whybar'); if (b) b.style.width = `${Math.round(x * 100)}%`; };
+  const done = (x?: Explanation) => { if (finder !== me) return; me.worker?.terminate(); finder = null; found = { title, x }; drawSide(); };
+  // Some pages may not start workers. Then the search runs here, one experiment between two frames.
+  const here = () => { const p = project, v = p.verifies.find((x) => x.title === title); if (!v) return done(); const g = why(p, v), go = () => { if (finder !== me) return; const x = g.next(); if (x.done) done(x.value); else { progress(x.value); setTimeout(go, 4); } }; go(); };
+  drawSide();
+  try {
+    const url = URL.createObjectURL(new Blob([__WORKER__], { type: 'text/javascript' })), w = me.worker = new Worker(url); let alive = false;
+    w.onmessage = (m) => { alive = true; if (finder !== me) return; if (m.data.done) { URL.revokeObjectURL(url); done(m.data.found); } else progress(m.data.progress); };
+    w.onerror = (e) => { e.preventDefault(); w.terminate(); me.worker = undefined; if (finder !== me) return; if (alive) { forget(); toast('The search stopped with an error.'); drawSide(); } else here(); };
+    w.postMessage({ source: project.source, file: FILE, title });
+  } catch { me.worker = undefined; here(); }
+}
+function whyCard(title: string): HTMLElement {
+  if (finder?.title === title) return h('div', { class: 'why-card' }, h('p', {}, 'কারণ খোঁজা হচ্ছে। একেকটা সংখ্যা বদলে রোবটকে আবার চালিয়ে দেখা হচ্ছে।'), h('div', { class: 'gauge' }, h('i', { id: 'whybar', style: `width:${Math.round(finder.progress * 100)}%` })));
+  if (found?.title !== title) return h('button', { class: 'go', onclick: () => findWhy(title) }, 'কেন হলো? (Why?)');
+  if (!found.x) return h('p', { class: 'soft' }, 'আবার চালালে আর ব্যর্থ হচ্ছে না।'); const x = found.x, t = tell(x, 'bn'), c = x.causes[0];
+  return h('div', { class: 'why-card', lang: 'bn' }, h('p', {}, h('b', {}, 'কী হয়েছে: '), t.what), h('p', {}, h('b', {}, 'কারণ: '), t.cause), t.fix && h('p', {}, h('b', {}, 'সমাধান: '), t.fix), h('small', { class: 'soft' }, t.proof), c && h('div', { class: 'runs' }, h('button', { class: 'go', onclick: () => { rewrite(c.source, 'কোডে বসানো হয়েছে'); setTab('checks'); $('verify').click(); } }, 'সমাধান বসান'), h('button', { onclick: () => { setTab('code'); editor.goto(c.suspect.start, c.suspect.end, true); } }, 'লাইনটা দেখুন')), t.others.length ? h('small', { class: 'soft' }, `এগুলোতেও কাজ হয়: ${t.others.join('; ')}`) : null);
+}
 
 // ---- the loop ------------------------------------------------------------------
 let last = 0, debt = 0, frames = 0, marked = '';
@@ -129,7 +156,7 @@ function drawChecks(root: HTMLElement) {
   const p = project, kids: Kid[] = [], ds = p.diagnostics;
   if (check || results.length || queue.length) {
     kids.push(h('h2', {}, 'Claims')); const all = [...results.map((r) => ({ t: r.title, r })), ...(check ? [{ t: check.v.title, c: check }] : []), ...queue.map((c) => ({ t: c.v.title, c }))] as { t: string; r?: VerifyResult; c?: Check }[];
-    for (const a of all) { kids.push(h('h3', {}, a.t)); if (a.r) { for (const c of a.r.claims) kids.push(h('div', { class: `claim ${c.ok ? 'ok' : 'no'}` }, icon2(c.ok), h('code', {}, c.text), h('small', {}, [c.margin && (c.ok ? `${c.margin} to spare` : `missed by ${c.margin}`), c.note, !c.ok && c.at !== undefined && `at ${show(c.at, D.time)}`].filter(Boolean).join(', ') || (c.ok ? 'held' : 'did not hold')))); if (a.r.error) kids.push(h('div', { class: 'claim no' }, icon2(false), h('span', {}, `${a.r.error.message} (at ${show(a.r.error.at, D.time)})`), h('small', {}, a.r.error.fix ?? ''))); } else for (const c of a.c!.v.claims) kids.push(h('div', { class: 'claim' }, icon(ICON.wait), h('code', {}, c.text), h('small', {}, a.c === check ? 'watching' : 'waiting'))); }
+    for (const a of all) { kids.push(h('h3', {}, a.t)); if (a.r) { for (const c of a.r.claims) kids.push(h('div', { class: `claim ${c.ok ? 'ok' : 'no'}` }, icon2(c.ok), h('code', {}, c.text), h('small', {}, [c.margin && (c.ok ? `${c.margin} to spare` : `missed by ${c.margin}`), c.note, !c.ok && c.at !== undefined && `at ${show(c.at, D.time)}`].filter(Boolean).join(', ') || (c.ok ? 'held' : 'did not hold')))); if (a.r.error) kids.push(h('div', { class: 'claim no' }, icon2(false), h('span', {}, `${a.r.error.message} (at ${show(a.r.error.at, D.time)})`), h('small', {}, a.r.error.fix ?? ''))); if (!a.r.ok) kids.push(whyCard(a.t)); } else for (const c of a.c!.v.claims) kids.push(h('div', { class: 'claim' }, icon(ICON.wait), h('code', {}, c.text), h('small', {}, a.c === check ? 'watching' : 'waiting'))); }
   }
   if (stressing || stressed.length) {
     const s = stressing ?? stressed[stressed.length - 1]; kids.push(h('h2', {}, 'Stress test'), h('p', {}, s.title), h('div', { class: 'dots', id: 'dots' }));
@@ -215,7 +242,7 @@ function start(saved?: string) {
   let timer = 0; editor = new Editor($('code'), first, () => project, (s) => { clearTimeout(timer); timer = window.setTimeout(() => compile(s), 280); }, (pos) => { for (const r of project.scene()?.robots ?? []) { let best: El | null = null; for (const e of r.model.order) if (!fromLibrary(project, e) && e.node!.span.start <= pos && pos <= e.node!.span.end && (!best || e.node!.span.start > best.node!.span.start)) best = e; if (best) { picked = { robot: r.name, el: best.name }; pickedObject = null; view?.select(picked); if (tab === 'part') drawSide(); return; } } });
   const ex = $<HTMLSelectElement>('example'); ex.append(h('option', { value: '' }, 'Open an example'), ...Object.keys(EXAMPLES).map((k) => h('option', { value: k }, NAMES[k] ?? k))); ex.value = Object.keys(EXAMPLES).find((k) => EXAMPLES[k] === first) ?? ''; ex.addEventListener('change', () => { if (ex.value) load(EXAMPLES[ex.value]); });
   $('play').addEventListener('click', () => play(!playing)); const rs = $('reset'); rs.append(icon(ICON.again)); rs.addEventListener('click', () => { results = []; restart(); banner(null); drawSide(); play(true); }); $<HTMLSelectElement>('speed').addEventListener('change', (e) => (speed = Number((e.target as HTMLSelectElement).value)));
-  $('verify').addEventListener('click', () => { if (!project.ok) { toast('Fix the errors first.'); setTab('checks'); return; } if (!project.verifies.length) { toast('This program has no verify block yet.'); return; } stressing = null; stressed = []; results = []; tasks = []; queue = project.verifies.map((v) => new Check(project, v)); tab = 'checks'; next(); drawTabs(); play(true); banner(`Checking: ${check!.v.title}`); });
+  $('verify').addEventListener('click', () => { if (!project.ok) { toast('Fix the errors first.'); setTab('checks'); return; } if (!project.verifies.length) { toast('This program has no verify block yet.'); return; } forget(); stressing = null; stressed = []; results = []; tasks = []; queue = project.verifies.map((v) => new Check(project, v)); tab = 'checks'; next(); drawTabs(); play(true); banner(`Checking: ${check!.v.title}`); });
   $('stress').addEventListener('click', () => { const s = project.stresses[0]; if (!project.ok) { toast('Fix the errors first.'); setTab('checks'); return; } if (!s) { toast('This program has no stress block yet.'); return; } check = null; queue = []; results = []; stressed = []; openRun = null; const env = { get: (n: string) => project.lets.get(n), fn: (n: string) => project.fns.get(n) }; stressing = { gen: stress(project, s), runs: [], title: s.title, total: s.runs ? (evaluate(s.runs, env) as number) : 20 }; tab = 'checks'; drawTabs(); drawSide(); banner('Running the stress test'); });
   const menu = document.querySelector('.menu')!, item = (label: string, f: () => void) => menu.append(h('button', { onclick: () => { ($('export') as HTMLDetailsElement).open = false; f(); } }, label));
   item('Program', () => copy(editor.text, 'Program')); item('Robot as URDF, for ROS', () => { const m = good?.scene()?.robots[0]?.model; if (m) copy(toUrdf(m), 'URDF'); }); item('Scene as MJCF, for MuJoCo', () => { const s = good?.scene(); if (s) copy(toMjcf(s), 'MJCF'); }); item('Receipt of the last checks', () => { if (!results.length) { toast('Run the checks first.'); return; } copy(JSON.stringify(receipt(good, results), null, 2), 'Receipt'); }); if (innerWidth <= 720) item('Run the stress test', () => $('stress').click());

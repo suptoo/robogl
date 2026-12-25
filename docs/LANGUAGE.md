@@ -127,6 +127,14 @@ verify "the cube ends up in the tray" {
 
 A verify block is the referee, so it may read the truth. `always` and `never` can be limited with `after 2s` or `from 1s to 4s`. Each claim reports how much was to spare, or by how much it was missed.
 
+`robogl verify FILE --converge` runs the check again with 2 and 4 times finer physics and tells you whether the time step had a say in the verdict.
+
+### When a check fails
+
+`robogl why FILE`, or the button **কেন হলো?** under a failed check in the Studio, looks for the cause by experiment. It changes one number, or swaps one motor for another, and runs the robot again, about a hundred times. You get what happened, the line that caused it, and a repair that was run before it was shown. The answer is in Bangla; add `--en` for English.
+
+It can only repair numbers and parts. If a statement is missing or in the wrong place, it says that it found nothing. The claims themselves are never suspects.
+
 ## 6. Stress
 
 ```

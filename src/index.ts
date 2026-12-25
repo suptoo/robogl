@@ -1,7 +1,8 @@
 export { Project, VERSION, stdParts, stdRobots } from './project';
 export { parse } from './lang/parser';
 export { EXPLAIN, type Diagnostic } from './lang/diagnostics';
-export { Check, verify, stress, receipt, type VerifyResult, type StressResult, type Receipt } from './verify/verify';
+export { Check, verify, converge, stress, receipt, type VerifyResult, type StressResult, type Receipt } from './verify/verify';
+export { why, whyNow, tell, suspects, scaled, trial, examine, rank, type Explanation } from './verify/why';
 export { Sim } from './runtime/sim';
 export { World, Articulation } from './engine/world';
 export { toUrdf } from './export/urdf';

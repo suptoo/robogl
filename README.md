@@ -67,6 +67,8 @@ npm link                                   # makes the `robogl` command availabl
 robogl new mybot                           # start from an example
 robogl check mybot.rgl                     # units, wiring, strength, balance
 robogl verify mybot.rgl                    # run every claim and stress test
+robogl verify mybot.rgl --converge         # does the time step of the physics decide anything?
+robogl why mybot.rgl                       # find the line that made a check fail (বাংলায়; --en for English)
 robogl explain B301                        # what a message means and why it matters
 ```
 
@@ -95,25 +97,39 @@ robot MyArm: Arm1 {
 
 In the Studio you can also tap a part and drag its length. The change is written into the program.
 
+## কেন হলো? Why did it fail?
+
+Make the cube of example 2 weigh 2.6 kg and the check fails. `robogl why` changes one number or part at a time, runs the robot again, and reports the change that repairs it:
+
+```
+কী হয়েছে: arm.hand ধরে থাকলেও cube পিছলে যাচ্ছিল (৩.১ সেকেন্ডে)। তারপর arm.hand থেকে cube পিছলে পড়ে গেছে (৫.৫ সেকেন্ডে)
+কারণ: লাইন ৪, cube-এর ভর ২.৬ কেজি
+সমাধান: ২.৬ কেজির বদলে ০.৬২ কেজি দিন
+```
+
+Nothing here is guessed from text. The repair was run before it was printed, also in slightly different worlds. In the Studio the same button can put the repair into your program. In a test with 30 planted faults, the faulty line came first in 77% and was among the first three in 93%. [How that was measured, and its limits](docs/PAPER.md#done-finding-the-cause-robogl-why)
+
 ## What makes it different
 
 - **Buildability is checked by the compiler.** Worst-case joint torque, voltage, supply current, tipping, traction and tube strength, from the numbers on the datasheet.
 - **It knows what a real robot cannot know.** Reading an object's true position in a behavior gives a warning, because no sensor provides it. `arm.eye.find(cube)` does.
 - **Numbers have units, and angles are not speeds.** `left.speed = 0.3m/s` is an error, because a motor turns in rad/s.
-- **Claims come with margins.** `always arm.shoulder.load < 70%` answers with "17% to spare".
+- **Claims come with margins.** `always arm.shoulder.load < 70%` answers with "44% to spare".
 - **Stress tests name the cause.** *"Failures go together with weight.mass above 1.39kg."*
 - **Runs are identical to the last bit** on Linux, macOS and Windows. `robogl verify --receipt` writes a receipt that anyone can `robogl replay`.
 - **You can leave.** `robogl export` writes URDF for ROS and MJCF for MuJoCo.
 
 ## Can you trust the physics?
 
-The engine is written from scratch for RoboGL, so it was compared with MuJoCo 4.2:
+The engine is written from scratch for RoboGL, so it was compared with MuJoCo 4.2.0:
 
 | | |
 |---|---|
 | Equations of motion, six robots in 100 random states each | differ by less than 1 part in 100 billion |
 | Arm falling freely | differs by less than 0.0001 degrees, until a joint hits its end stop |
 | Box sliding to rest | 40.69 cm, against 40.72 cm in MuJoCo and 40.79 cm in theory |
+
+`robogl verify --converge` repeats a check with 2 and 4 times finer physics. If the verdict changes, the time step decided it and not your robot. All nine examples keep their verdict.
 
 It runs 10 to 80 times faster than real time on a two-core cloud machine without a GPU.
 
@@ -123,6 +139,7 @@ It runs 10 to 80 times faster than real time on a two-core cloud machine without
 
 - [Learn RoboGL](docs/LANGUAGE.md): the whole language in ten minutes
 - [Reference](docs/REFERENCE.md): every part, setting, signal and message
+- [From engine to paper](docs/PAPER.md): what is proven, what is missing, in which order
 - [The research gap](docs/RESEARCH.md): what exists, what was missing, what was measured
 - [Examples](examples): nine programs, from one servo to a robot that fetches a can
 
@@ -142,7 +159,7 @@ node research/mistakes/run.mjs && python3 research/mistakes/load.py
 | `src/model` | parts, robot builder, buildability checks |
 | `src/engine` | physics and deterministic math |
 | `src/runtime` | behaviors, sensors, motors, inverse kinematics |
-| `src/verify` | claims, stress tests, receipts |
+| `src/verify` | claims, stress tests, receipts, finding causes |
 | `src/studio` | the visual editor |
 | `lib` | the parts shelf and the robots, written in RoboGL |
 

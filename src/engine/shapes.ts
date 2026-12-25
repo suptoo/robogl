@@ -143,12 +143,33 @@ export function boxBox(ha: V3, pa: V3, Ra: M3, hb: V3, pb: V3, Rb: M3, margin: n
   return reduce(poly.map((q) => ({ p: q, n: N, gap: dot(q, n) - top })).filter((h) => h.gap < margin));
 }
 
-/** Where the side line of a lying or gripped cylinder crosses a box face. */
-export function cylinderLine(s: Extract<Shape, { t: 'cyl' }>, p: V3, R: M3, n: V3, h: V3, bp: V3, bR: M3): V3[] {
-  const ax = axisOf(R, 2), along = dot(n, ax); if (Math.abs(along) > 0.5 || s.thin) return [];
-  const d = unit(sub(scale(n, -1), scale(ax, -along))), a = mtv(bR, sub(add(add(p, scale(d, s.r)), scale(ax, -s.h)), bp)), v = scale(mtv(bR, ax), 2 * s.h), nl = mtv(bR, n);
-  let t0 = 0, t1 = 1; const f = Math.abs(nl[0]) > Math.abs(nl[1]) ? (Math.abs(nl[0]) > Math.abs(nl[2]) ? 0 : 2) : Math.abs(nl[1]) > Math.abs(nl[2]) ? 1 : 2;
-  for (let i = 0; i < 3; i++) { if (i === f) continue; if (Math.abs(v[i]) < 1e-12) { if (Math.abs(a[i]) > h[i]) return []; continue; } let q = (-h[i] - a[i]) / v[i], r = (h[i] - a[i]) / v[i]; if (q > r) [q, r] = [r, q]; t0 = Math.max(t0, q); t1 = Math.min(t1, r); }
-  if (t0 >= t1) return [];
-  return [t0, t1].map((t) => add(bp, mv(bR, add(a, scale(v, t)))));
+/**
+ * The side of a cylinder against a box: a gripped can, a lying roller, a post at a corner. Normals point out of the box.
+ * Works from the axis of the cylinder, which stays outside the box even when the surfaces overlap a little.
+ * Returns undefined when an end of the cylinder faces the box instead, or the overlap is deep.
+ */
+export function cylinderSide(s: Extract<Shape, { t: 'cyl' }>, p: V3, R: M3, h: V3, bp: V3, bR: M3, margin: number): Hit[] | undefined {
+  if (s.thin) return undefined;
+  const c = mtv(bR, sub(p, bp)), u = mtv(bR, axisOf(R, 2)), clamp = (x: number, m: number) => (x < -m ? -m : x > m ? m : x);
+  let t = 0, w: V3 = [0, 0, 0]; // nearest points of the axis and the box, by projecting back and forth
+  for (let k = 0; k < 12; k++) {
+    const q: V3 = [c[0] + t * u[0], c[1] + t * u[1], c[2] + t * u[2]], b: V3 = [clamp(q[0], h[0]), clamp(q[1], h[1]), clamp(q[2], h[2])];
+    w = sub(q, b); const next = clamp(dot(sub(b, c), u), s.h); if (Math.abs(next - t) < 1e-9) break; t = next;
+  }
+  const g = norm(w); if (g < 0.3 * s.r) return undefined;
+  const n = scale(w, 1 / g), along = dot(n, u); if (Math.abs(along) > 0.5) return undefined;
+  if (g - s.r * Math.sqrt(1 - along * along) > margin) return [];
+  let lo = -s.h, hi = s.h; // the stretch of the axis that lies over the box
+  for (let i = 0; i < 3; i++) {
+    if (Math.abs(n[i]) > 0.3) continue;
+    if (Math.abs(u[i]) < 1e-9) continue;
+    let a = (-h[i] - c[i]) / u[i], b = (h[i] - c[i]) / u[i]; if (a > b) [a, b] = [b, a]; lo = Math.max(lo, a); hi = Math.min(hi, b);
+  }
+  const out: Hit[] = [];
+  for (const x of hi - lo < 1e-6 ? [t] : [lo, hi]) {
+    const q: V3 = [c[0] + x * u[0], c[1] + x * u[1], c[2] + x * u[2]], o: V3 = [q[0] - clamp(q[0], h[0]), q[1] - clamp(q[1], h[1]), q[2] - clamp(q[2], h[2])], d = norm(o); if (d < 1e-9) continue;
+    const m = scale(o, 1 / d), a = dot(m, u), k = Math.sqrt(1 - a * a); if (k < 0.5) continue;
+    const gap = d - s.r * k; if (gap < margin) out.push({ p: add(bp, mv(bR, sub(q, scale(sub(m, scale(u, a)), s.r / k)))), n: mv(bR, m), gap });
+  }
+  return out;
 }

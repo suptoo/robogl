@@ -6,3 +6,5 @@ src/stdlib.gen.ts
 __pycache__/
 research/mujoco/data/
 research/mistakes/data/
+research/why/data/
+research/speed/data/

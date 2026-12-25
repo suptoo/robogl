@@ -1,13 +1,13 @@
 {
-  "robogl": "0.1.0",
-  "source": "27c917d62b207d61d3b139910defd89bf23e0142d19d6183b00c6fdfaafcff79",
+  "robogl": "0.2.0",
+  "source": "e9902e0d10075ec6f322a87d9d88644887b60f1844bb9b2fc82f22af3fd4450b",
   "runs": [
     {
       "verify": "it stays up for ten seconds",
       "seed": 1,
       "passed": true,
       "time": 10,
-      "trace": "73d4d7c2de2ff3b3aa9de315be6f8e9c8e92303b733498f05fb34f0122ca532b"
+      "trace": "96f7fbb1e8dced209e7f5e0b23ac09432cd4d019e11939647cd49e18272f226b"
     }
   ]
 }

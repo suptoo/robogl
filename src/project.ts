@@ -260,6 +260,8 @@ export class Project {
   }
   dimOf(e: A.Expr): Dim | undefined { return this.dims.get(e) ?? cmpDim.get(e); }
 
+  /** A datasheet number of a part, following the part it is based on. */
+  partNumber(type: string, key: string): number { const d = this.parts.get(type); if (!d) return 0; const q = [...d.props].reverse().find((x) => x.name === key); return q ? (evaluate(q.value, this.baseEnv) as number) : this.partNumber(d.base, key); }
   scopeOf(scene: SceneModel) { return this.scopeFor(scene, []); }
   scratch() { return new Diagnostics(); }
   kindOf(type: string) { return this.builder(new Diagnostics()).kindOf(type); }
@@ -268,11 +270,11 @@ export class Project {
   library(): Library { return { behaviors: this.behaviors, lets: this.lets, fns: this.fns }; }
   scene(name?: string): SceneModel | undefined { return name ? this.models.get(name) : [...this.models.values()][0]; }
   /** Build a fresh simulation. Overrides change the world but not what behaviours believe. */
-  simulate(sceneName?: string, overrides?: Overrides, seed = 1): { sim: Sim; interp: Interp } {
+  simulate(sceneName?: string, overrides?: Overrides, seed = 1, fine = 1): { sim: Sim; interp: Interp } {
     const nominal = this.scene(sceneName); if (!nominal) throw new RoboError('T105', 'There is no scene to simulate.', NOSPAN);
     let actual = nominal;
     if (overrides?.size) { const dg = new Diagnostics(); actual = this.builder(dg).scene(nominal.decl, overrides); if (dg.hasErrors) throw new RoboError('T106', dg.list[0].message, NOSPAN); for (const r of actual.robots) wire(r.model); }
-    const sim = new Sim(nominal, actual, seed), interp = new Interp(sim, this.library()); interp.dims = this.dims;
+    const sim = new Sim(nominal, actual, seed, fine), interp = new Interp(sim, this.library()); interp.dims = this.dims;
     return { sim, interp };
   }
   robotModel(name: string): RobotModel | undefined { const r = this.robots.get(name); if (!r) return; const m = this.builder(new Diagnostics()).robot(r); if (m) wire(m); return m; }

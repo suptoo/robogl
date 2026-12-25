@@ -14,7 +14,8 @@ chmodSync('dist/cli.js', 0o755);
 if (existsSync('node_modules/typescript')) execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '--emitDeclarationOnly'], { stdio: 'inherit' });
 
 async function studio() {
-  const r = await esbuild.build({ ...base, entryPoints: ['src/studio/main.ts'], write: false, minify: true, format: 'iife', loader: { '.css': 'text' } });
+  const w = await esbuild.build({ ...base, entryPoints: ['src/studio/worker.ts'], write: false, minify: true, format: 'iife' });
+  const r = await esbuild.build({ ...base, entryPoints: ['src/studio/main.ts'], write: false, minify: true, format: 'iife', define: { __WORKER__: JSON.stringify(w.outputFiles[0].text) } });
   const js = r.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
   const html = readFileSync('src/studio/index.html', 'utf8').replace('<!--CSS-->', () => `<style>${readFileSync('src/studio/style.css', 'utf8')}</style>`).replace('<!--JS-->', () => `<script>${js}</script>`);
   mkdirSync('dist/studio', { recursive: true }); writeFileSync('dist/studio/index.html', html); return html;

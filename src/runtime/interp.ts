@@ -163,7 +163,7 @@ export class Interp {
     if (!end.ok) {
       const noDir = dir ? solveIk(kin, tip, { p: goal }, q0) : end;
       if (dir && noDir.ok) throw new RoboError('R401', `${path} can reach this point, but not while facing that way (${show(end.angle, D.angle)} off at best).`, s.span, 'Leave out "facing", or choose a point closer to the robot.');
-      throw new RoboError('B309', `${path} cannot reach this point. The closest it gets is ${show(noDir.miss, D.length)} away.`, s.span, 'Choose a closer point, or make the links longer.');
+      const err = new RoboError('B309', `${path} cannot reach this point. The closest it gets is ${show(noDir.miss, D.length)} away.`, s.span, 'Choose a closer point, or make the links longer.'); err.miss = noDir.miss; throw err;
     }
     kin.set(q0); const p0 = kin.frame(tip).p, d0 = kin.frame(tip).R, z0: V3 = [d0[2], d0[5], d0[8]];
     const dofs = kin.chain(tip.link).map((l) => ({ k: kin.dof(l), el: [...rt.model.els.values()].find((e) => e.joint === l)! })).filter((x) => x.el.kind !== 'Gripper');

@@ -29,11 +29,13 @@ function robust(e: Expr, env: Env): Margin {
   const v = evaluate(e, env) as boolean; return { ok: v, rel: v ? INF : -INF };
 }
 
-export interface ClaimResult { text: string; ok: boolean; at?: number; margin?: string; note?: string; span: Span; rel: number }
-export interface VerifyResult { title: string; ok: boolean; claims: ClaimResult[]; error?: { message: string; fix?: string; at: number; span?: Span }; time: number; finishedAt?: number; hash: string; log: LogEntry[]; seed: number }
+export interface ClaimResult { text: string; ok: boolean; at?: number; margin?: string; note?: string; span: Span; rel: number; /** signed distance to the edge, in SI units; positive holds */ raw?: number; dim?: Dim; pct?: boolean }
+export interface VerifyResult { title: string; ok: boolean; claims: ClaimResult[]; error?: { message: string; fix?: string; at: number; span?: Span; miss?: number }; time: number; finishedAt?: number; hash: string; log: LogEntry[]; seed: number; /** worst velocity error the contact solver left behind, in m/s */ solver: number }
 
 class Watch {
   private best?: Margin & { t: number }; private worst?: Margin & { t: number }; private last?: Margin; private since = -1; private heldAt = -1; private failAt = -1; private okAt = -1;
+  /** An always or never claim that has been broken cannot recover. */
+  get lost() { return (this.c.op === 'always' || this.c.op === 'never') && this.failAt >= 0; }
   constructor(private c: Claim, private num: (e?: Expr) => number | undefined) {}
   see(t: number, env: Env) {
     const c = this.c, from = this.num(c.from) ?? 0, to = this.num(c.to) ?? Infinity;
@@ -48,14 +50,15 @@ class Watch {
   }
   result(finishedAt: number | undefined, end: number): ClaimResult {
     const c = this.c, base = { text: c.text, span: c.span }, m = (x?: Margin) => (x?.raw === undefined ? undefined : x.pct ? percent(Math.abs(x.raw)) : show(Math.abs(x.raw), x.dim ?? D.none));
+    const u = (x: Margin) => ({ raw: x.raw, dim: x.dim, pct: x.pct });
     if (c.op === 'finishes') { const by = this.num(c.by)!, ok = finishedAt !== undefined && finishedAt <= by + 1e-9; return { ...base, ok, at: finishedAt, rel: ok ? 1 : -1, note: finishedAt === undefined ? `still running after ${show(end, D.time)}` : `finished at ${show(finishedAt, D.time)}` }; }
     if (!this.last || !this.worst || !this.best) return { ...base, ok: false, rel: -1, note: 'the run ended before this could be judged' };
-    if (c.op === 'finally') return { ...base, ok: this.last.ok, at: end, margin: m(this.last), rel: this.last.rel };
+    if (c.op === 'finally') return { ...base, ok: this.last.ok, at: end, margin: m(this.last), rel: this.last.rel, ...u(this.last) };
     if (c.op === 'eventually') {
-      if (c.hold) { const ok = this.heldAt >= 0; return { ...base, ok, at: ok ? this.heldAt : undefined, margin: m(this.best), rel: ok ? this.best.rel : -Math.abs(this.best.rel), note: ok ? undefined : 'never held long enough' }; }
-      return { ...base, ok: this.okAt >= 0, at: this.okAt >= 0 ? this.okAt : this.best.t, margin: m(this.best), rel: this.best.rel };
+      if (c.hold) { const ok = this.heldAt >= 0; return { ...base, ok, at: ok ? this.heldAt : undefined, margin: m(this.best), rel: ok ? this.best.rel : -Math.abs(this.best.rel), ...u(this.best), note: ok ? undefined : 'never held long enough' }; }
+      return { ...base, ok: this.okAt >= 0, at: this.okAt >= 0 ? this.okAt : this.best.t, margin: m(this.best), rel: this.best.rel, ...u(this.best) };
     }
-    return { ...base, ok: this.failAt < 0, at: this.failAt >= 0 ? this.failAt : this.worst.t, margin: m(this.worst), rel: this.worst.rel, note: this.failAt >= 0 && this.worst.t !== this.failAt ? `worst at ${show(this.worst.t, D.time)}` : undefined };
+    return { ...base, ok: this.failAt < 0, at: this.failAt >= 0 ? this.failAt : this.worst.t, margin: m(this.worst), rel: this.worst.rel, ...u(this.worst), note: this.failAt >= 0 && this.worst.t !== this.failAt ? `worst at ${show(this.worst.t, D.time)}` : undefined };
   }
 }
 
@@ -63,8 +66,10 @@ class Watch {
 export class Check {
   sim: Sim; interp: Interp; private task?: Task; private watches: Watch[]; private limit: number; private env: Env;
   private hash = new Sha256(); done = false; finishedAt?: number; error?: VerifyResult['error'];
-  constructor(private p: Project, public v: VerifyDecl, public seed = 1, overrides?: Overrides) {
-    ({ sim: this.sim, interp: this.interp } = p.simulate(v.scene, overrides, seed));
+  /** What went wrong physically, in the order it happened. Filled when a recorder is attached. */
+  recorder?: { see(sim: Sim, interp: Interp): void };
+  constructor(private p: Project, public v: VerifyDecl, public seed = 1, overrides?: Overrides, private quick = false, fine = 1) {
+    ({ sim: this.sim, interp: this.interp } = p.simulate(v.scene, overrides, seed, fine));
     this.env = this.interp.env([]);
     const num = (e?: Expr) => (e ? (evaluate(e, this.env) as number) : undefined);
     this.watches = v.claims.map((c) => new Watch(c, num));
@@ -77,20 +82,33 @@ export class Check {
     if (this.done) return;
     if (this.task && this.finishedAt === undefined && !this.error) {
       try { if (this.task.next().done) this.finishedAt = this.sim.time; }
-      catch (e) { if (!(e instanceof RoboError)) throw e; this.error = { message: e.message, fix: e.fix, at: this.sim.time, span: e.span }; this.sim.say('fail', e.message, e.span); this.done = true; return; }
+      catch (e) { if (!(e instanceof RoboError)) throw e; this.error = { message: e.message, fix: e.fix, at: this.sim.time, span: e.span, miss: e.miss }; this.sim.say('fail', e.message, e.span); this.done = true; return; }
     }
-    this.sim.tick(); this.look();
+    this.sim.tick(); this.look(); this.recorder?.see(this.sim, this.interp);
+    if (this.quick && this.watches.some((w) => w.lost)) this.done = true;
     const t = this.sim.time;
     if (![...this.sim.world.state()].every((x) => x === x && Math.abs(x) < 1e6)) { this.error = { message: 'The simulation became unstable.', fix: 'Try a smaller time step in the scene: step: 0.5ms', at: t }; this.done = true; }
     if (t >= this.limit - 1e-9 || (this.finishedAt !== undefined && t >= this.finishedAt + 1 - 1e-9)) this.done = true;
   }
   result(): VerifyResult {
     const claims = this.watches.map((w) => w.result(this.finishedAt, this.sim.time));
-    return { title: this.v.title, ok: !this.error && claims.every((c) => c.ok), claims, error: this.error, time: this.sim.time, finishedAt: this.finishedAt, hash: this.hash.hex(), log: this.sim.log, seed: this.seed };
+    return { title: this.v.title, ok: !this.error && claims.every((c) => c.ok), claims, error: this.error, time: this.sim.time, finishedAt: this.finishedAt, hash: this.hash.hex(), log: this.sim.log, seed: this.seed, solver: this.sim.world.worstResidual };
   }
   run(): VerifyResult { while (!this.done) this.step(); return this.result(); }
 }
 export const verify = (p: Project, v: VerifyDecl, seed = 1, o?: Overrides) => new Check(p, v, seed, o).run();
+
+/** Whether the answer depends on the time step: the same check again with 2 and 4 physics steps for every one. */
+export interface Convergence { title: string; same: boolean; verdicts: boolean[]; /** `drift` is the largest change of a margin; `tight` means the time step could decide this claim */ claims: { text: string; drift?: number; margin?: number; tight: boolean; shown?: string }[] }
+export function converge(p: Project, v: VerifyDecl, seed = 1): Convergence {
+  const [a, b, c] = [1, 2, 4].map((fine) => new Check(p, v, seed, undefined, false, fine).run());
+  const claims = a.claims.map((k, i) => {
+    const kb = b.claims[i], kc = c.claims[i], flips = k.ok !== kb.ok || k.ok !== kc.ok; if (k.raw === undefined || kb.raw === undefined || kc.raw === undefined || !k.dim) return { text: k.text, tight: flips };
+    const drift = Math.max(Math.abs(k.raw - kc.raw), Math.abs(kb.raw - kc.raw)), f = (x: number) => (k.pct ? percent(x) : show(x, k.dim!));
+    return { text: k.text, drift, margin: k.raw, tight: flips || drift > Math.abs(k.raw), shown: `${f(Math.abs(k.raw))} ${k.ok ? 'to spare' : 'short'}, moves by ${f(drift)}` };
+  });
+  return { title: v.title, same: a.ok === b.ok && b.ok === c.ok, verdicts: [a.ok, b.ok, c.ok], claims };
+}
 
 export interface StressRun { ok: boolean; seed: number; values: Record<string, Val>; shown: Record<string, string>; failed?: string; result: VerifyResult }
 export interface StressResult { title: string; ok: boolean; passed: number; runs: StressRun[]; require: number; worst?: { text: string; margin?: string; run: number }; blame?: { path: string; text: string } }

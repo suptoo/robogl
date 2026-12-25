@@ -4,7 +4,8 @@ import { EXPLAIN, type Diagnostic } from '../lang/diagnostics';
 import { D, percent, show } from '../lang/units';
 import { KINDS, type KindName } from '../model/kinds';
 import { Project, stdParts, stdRobots, VERSION } from '../project';
-import { receipt, stress, verify, type Receipt, type VerifyResult } from '../verify/verify';
+import { tell, whyNow } from '../verify/why';
+import { converge, receipt, stress, verify, type Receipt, type VerifyResult } from '../verify/verify';
 import { toMjcf } from '../export/mjcf';
 import { toUrdf } from '../export/urdf';
 import { EXAMPLES } from '../stdlib.gen';
@@ -52,6 +53,7 @@ function show1(r: VerifyResult) {
   out(`${r.ok ? green('PASS') : red('FAIL')} ${bold(r.title)} ${dim(`(${show(r.time, D.time)} simulated)`)}`);
   for (const k of r.claims) out(`  ${k.ok ? green('✓') : red('✗')} ${k.text}${k.margin ? dim(k.ok ? `   ${k.margin} to spare` : `   missed by ${k.margin}`) : ''}${!k.ok && k.at !== undefined ? dim(` at ${show(k.at, D.time)}`) : ''}${k.note ? dim(` (${k.note})`) : ''}`);
   if (r.error) { out(`  ${red('✗')} ${r.error.message} ${dim(`at ${show(r.error.at, D.time)}${r.error.span ? `, line ${r.error.span.line}` : ''}`)}`); if (r.error.fix) out(`    ${green('=')} ${r.error.fix}`); }
+  if (r.solver > 0.02) out(`  ${yellow('!')} Some contacts were only solved to within ${show(r.solver, D.speed)}. Very heavy things on very light ones do this. A smaller "step" in the scene helps.`);
   for (const l of r.log.filter((x) => x.kind === 'say' || x.kind === 'warn').slice(0, 12)) out(`  ${l.kind === 'warn' ? yellow('!') : dim('>')} ${dim(show(l.t, D.time))} ${l.text}`);
 }
 const flag = (a: string[], n: string) => { const i = a.indexOf(n); return i >= 0 ? a.splice(i, 2)[1] : undefined; };
@@ -63,7 +65,9 @@ const HELP = `RoboGL ${VERSION}
   robogl verify FILE          run every verify and stress block
         --receipt OUT.json    also write a receipt that others can replay
         --no-stress           skip stress blocks
+        --converge            run again with 2 and 4 times finer physics, to see whether the time step decides anything
         --junit OUT.xml       also write results for a CI server
+  robogl why FILE             find what made a check fail, by experiment (in Bangla; --en for English)
   robogl replay FILE OUT.json run again and compare every bit with a receipt
   robogl export FILE NAME     print URDF (for ROS) of a robot, or MJCF (for MuJoCo) with --mjcf of a scene
   robogl parts [NAME]         the parts shelf, or the settings of one part
@@ -75,11 +79,16 @@ export function main(argv: string[]): number {
   switch (cmd) {
     case 'check': { const p = load(a[0]); const ok = report(p); if (ok) { sheet(p); const so = [...p.simOnly.keys()]; out(green('This program is sound.') + (so.length ? yellow(` But ${so.join(', ')} would only work in simulation.`) : '')); } return ok ? 0 : 1; }
     case 'verify': {
-      const rc = flag(a, '--receipt'), ju = flag(a, '--junit'), skip = a.includes('--no-stress'), p = load(a.filter((x) => !x.startsWith('--'))[0]);
+      const rc = flag(a, '--receipt'), ju = flag(a, '--junit'), skip = a.includes('--no-stress'), conv = a.includes('--converge'), p = load(a.filter((x) => !x.startsWith('--'))[0]);
       if (!report(p)) return 1;
       if (!p.verifies.length) { out(yellow('This program has no verify block, so there is nothing to test.')); return 1; }
       const rs = p.verifies.map((v) => { const r = verify(p, v); show1(r); out(); return r; });
       let ok = rs.every((r) => r.ok); const cases = rs.map((r) => ({ name: r.title, ok: r.ok, why: r.error?.message ?? r.claims.find((k) => !k.ok)?.text }));
+      if (conv) for (const v of p.verifies) {
+        const k = converge(p, v), tight = k.claims.filter((q) => q.tight); ok &&= k.same; cases.push({ name: `time step: ${v.title}`, ok: k.same, why: 'the verdict changes with the time step' });
+        out(`${bold(`TIME STEP ${v.title}`)}`); out(`  ${k.same ? green('PASS') : red('FAIL')} ${k.same ? 'the verdict is the same with 2 and 4 times finer physics' : `the verdict changes: ${k.verdicts.map((x) => (x ? 'pass' : 'fail')).join(', ')}`}`);
+        for (const q of k.claims) if (q.shown || q.tight) out(`  ${q.tight ? yellow('!') : dim('·')} ${q.text}${q.shown ? dim(`   ${q.shown}`) : ''}`); if (tight.length) out(`  ${yellow('Do not trust a claim marked with "!" without a smaller "step" in the scene.')}`); out();
+      }
       if (!skip) for (const s of p.stresses) {
         out(bold(`STRESS ${s.title}`)); const g = stress(p, s); let x = g.next();
         while (!x.done) { process.stdout.write(x.value.ok ? green('•') : red('×')); x = g.next(); }
@@ -92,6 +101,14 @@ export function main(argv: string[]): number {
       if (rc) { writeFileSync(rc, JSON.stringify(receipt(p, rs), null, 2) + '\n'); out(dim(`Receipt written to ${rc}`)); }
       if (ju) { const e = (t: string) => t.replace(/[&<>"]/g, (q) => `&#${q.charCodeAt(0)};`); writeFileSync(ju, `<testsuite name="robogl" tests="${cases.length}" failures="${cases.filter((q) => !q.ok).length}">\n${cases.map((q) => `  <testcase name="${e(q.name)}">${q.ok ? '' : `<failure message="${e(q.why ?? '')}"/>`}</testcase>`).join('\n')}\n</testsuite>\n`); }
       return ok ? 0 : 1;
+    }
+    case 'why': {
+      const en = a.includes('--en'), p = load(a.filter((x) => !x.startsWith('--'))[0]); if (!report(p)) return 1; let any = false;
+      for (const v of p.verifies) {
+        const x = whyNow(p, v); if (!x) { out(`${green('PASS')} ${bold(v.title)}`); continue; } any = true; const t = tell(x, en ? 'en' : 'bn');
+        out(`${red('FAIL')} ${bold(v.title)}`); out(`  ${bold(en ? 'What:' : 'কী হয়েছে:')} ${t.what}`); out(`  ${bold(en ? 'Cause:' : 'কারণ:')} ${yellow(t.cause)}`); if (t.fix) out(`  ${bold(en ? 'Fix:' : 'সমাধান:')} ${green(t.fix)}`); out(dim(`  ${t.proof}`)); if (t.others.length) out(dim(`  ${en ? 'Would also work:' : 'এগুলোতেও কাজ হয়:'} ${t.others.join('; ')}`)); out();
+      }
+      return any ? 1 : 0;
     }
     case 'replay': {
       const p = load(a[0]), r = JSON.parse(readFileSync(a[1], 'utf8')) as Receipt; if (!report(p)) return 1;

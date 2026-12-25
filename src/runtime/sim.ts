@@ -69,10 +69,10 @@ export class Sim {
   noise: number;
   tickDt: number;
   /** The scene as declared; behaviours only ever see this one. */
-  constructor(public nominal: SceneModel, public actual: SceneModel, public seed = 1) {
+  constructor(public nominal: SceneModel, public actual: SceneModel, public seed = 1, /** Physics steps per declared step. The robot still thinks at the same rate. */ private fine = 1) {
     const g = actual.props.gravity.v as number, dt = actual.props.step.v as number;
     this.rng = new Rng(seed); this.noise = actual.props.noise.v as number; this.tickDt = dt * TICK_STEPS;
-    this.world = new World({ gravity: [0, 0, -g], dt, floor: { friction: actual.floor.friction } });
+    this.world = new World({ gravity: [0, 0, -g], dt: dt / fine, floor: { friction: actual.floor.friction } });
     for (const o of actual.objects) {
       const rt: ObjectRt = { name: o.name, model: o, art: null, id: -1, collider: null };
       this.objects.set(o.name, rt);
@@ -157,7 +157,10 @@ export class Sim {
   tick() {
     this.applyDrives();
     const wind = this.actual.props.wind.v as V3, windy = wind.some((x) => x !== 0);
-    for (let i = 0; i < TICK_STEPS; i++) { if (windy) this.blow(wind); this.world.step(); }
+    // A motor that follows a path is told where to be and how fast. Between two ticks its target moves on at that speed.
+    const moving = this.world.arts.flatMap((A) => A.drives.filter((d) => d.mode === 'position' && d.targetVel !== 0).map((d) => ({ d, from: d.target })));
+    for (let i = 0; i < TICK_STEPS * this.fine; i++) { if (windy) this.blow(wind); for (const m of moving) m.d.target = m.from + m.d.targetVel * (i + 1) * this.world.dt; this.world.step(); }
+    for (const m of moving) m.d.target = m.from;
     this.power(this.tickDt);
     this.sense();
     for (const r of this.robots.values()) r.updateBelief(this.tickDt);

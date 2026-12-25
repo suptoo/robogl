@@ -85,6 +85,19 @@ We planted 18 beginner mistakes, one at a time, in two working robots (`research
 
 RoboGL reported 17 of 18 before anything ran and the last one when it ran. URDF can express 11 of them, and the loader rejected 2. This shows **coverage, not a benchmark result**: the author of RoboGL chose the mistakes, and a URDF loader was never meant to judge motors. The point is that a beginner who uses these formats gets no warning.
 
+### The time step decides nothing
+
+`robogl verify --converge` runs a check with physics 1, 2 and 4 times as fine while the robot keeps thinking at the same rate. The first time it ran, it found two errors in our own engine that no comparison with theory had shown:
+
+- **Fingers sank 3 mm into a can** that is taller than their pads, because contacts at the edge of a pad were dropped once the surfaces overlapped. The fetch example passed at the normal step and failed at a quarter of it. The contact between a cylinder and a box is now computed from the axis of the cylinder, and fingers stop at the surface to within 0.02 mm.
+- **Motors in motion looked twice as loaded as they were.** Their target stood still between two ticks of the controller, so the motor pulled in small jerks. In the pick-and-place example the highest shoulder load fell from 53% to 26%, and no longer depends on the step.
+
+After both repairs, all nine examples keep their verdict, and no claim comes close to being decided by the step.
+
+### Finding the cause of a failure
+
+See [From engine to paper](PAPER.md#done-finding-the-cause-robogl-why).
+
 ### Reproducibility
 
 Receipts for the nine example programs are stored in `examples/receipts/`. The [continuous integration run](../.github/workflows/ci.yml) replays them on Linux and Windows (x64) and macOS (ARM), with three versions of Node.js, and fails if a single bit differs.
@@ -94,10 +107,13 @@ Receipts for the nine example programs are stored in `examples/receipts/`. The [
 - **No user study yet.** That RoboGL helps beginners is a hypothesis. This is the most important missing piece.
 - **No real robot yet.** The engine agrees with another engine and with theory. Nobody has yet compared a RoboGL prediction with hardware.
 - **The search was targeted.** It covered robot languages, description formats, units, simulation testing and co-design with about a dozen queries. A systematic review could find work we missed.
+- **A cause is one number or one part.** `robogl why` cannot repair a missing or misplaced statement, or two mistakes at once.
 - **The checks are simplified.** Joint checks are static. Motors follow a straight torque-speed line and do not heat up. Tubes are treated as simple beams. Part numbers come from datasheets, and entries marked "typical" were not checked against a manufacturer's page.
 - **What the engine cannot do:** closed chains, soft bodies, fluids, contact between two parts of the same robot, and camera images. A `Camera` reports positions, not pixels.
 
 ## Next steps towards a paper
+
+[From engine to paper](PAPER.md) has the full list. The studies it needs:
 
 1. A study with 20 to 30 beginners: build and repair a robot in RoboGL and with URDF plus Python, and compare time, errors found and success.
 2. Build Arm-1, then compare predicted and measured sag, current and success rate.

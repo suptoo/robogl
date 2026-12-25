@@ -1,0 +1,32 @@
+{
+ "Arm1": {
+  "robogl_us": 10.8,
+  "mujoco_us": 4.5,
+  "robogl_kb": 71,
+  "mujoco_kb": 35
+ },
+ "Amr2": {
+  "robogl_us": 11.6,
+  "mujoco_us": 5.9,
+  "robogl_kb": 48,
+  "mujoco_kb": 33
+ },
+ "Rover4": {
+  "robogl_us": 18.7,
+  "mujoco_us": 7.4,
+  "robogl_kb": 43,
+  "mujoco_kb": 45
+ },
+ "Mate6": {
+  "robogl_us": 29.2,
+  "mujoco_us": 9.1,
+  "robogl_kb": 65,
+  "mujoco_kb": 61
+ },
+ "Quad8": {
+  "robogl_us": 36.0,
+  "mujoco_us": 8.8,
+  "robogl_kb": 60,
+  "mujoco_kb": 76
+ }
+}

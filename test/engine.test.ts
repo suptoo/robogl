@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { atan2, cos, Rng, sin } from '../src/engine/dmath';
-import { I3, type V3 } from '../src/engine/m3';
-import { solidInertia, type Shape } from '../src/engine/shapes';
+import { I3, type M3, type V3 } from '../src/engine/m3';
+import { cylinderSide, solidInertia, type Shape } from '../src/engine/shapes';
+import { Project } from '../src/project';
+import { EXAMPLES } from '../src/stdlib.gen';
+import { Check, converge } from '../src/verify/verify';
 import { World, type ArticulationDef } from '../src/engine/world';
 
 const g = 9.81;
@@ -29,4 +32,26 @@ describe('physics against theory', () => {
   it('a bouncing ball returns to e^2 of its height', () => { const w = world(0.5, [0, 0, -g], 2e-4), a = w.add(free({ t: 'sphere', r: 0.05 }, 1, [0, 0, 1.05], 0.5, 0.8)); let down = false, top = 0; for (let i = 0; i < 6000; i++) { w.step(); if (a.v[2] > 0.1) down = true; if (down) top = Math.max(top, a.root.p[2]); } expect(top - 0.05).toBeCloseTo(0.64, 1); });
   it('a stack of boxes stands still', () => { const w = world(), a = [0, 1, 2, 3].map((i) => w.add(free(box, 1, [0, 0, 0.05 + 0.1 * i]))); for (let i = 0; i < 3000; i++) w.step(); a.forEach((x, i) => { expect(x.root.p[2]).toBeCloseTo(0.05 + 0.1 * i, 2); expect(Math.abs(x.root.p[0])).toBeLessThan(1e-3); }); });
   it('contact forces carry the weight', () => { const w = world(); w.add(free(box, 2, [0, 0, 0.05])); for (let i = 0; i < 300; i++) w.step(); expect(w.contacts.reduce((s, c) => s + c.fn, 0)).toBeCloseTo(2 * g, 2); });
+});
+
+describe('gripping round things', () => {
+  // Fingers used to sink 3 mm into a can that is taller than their pads.
+  it.each([1, 2, 4])('fingers stop at the surface of a can, physics %i times finer', (fine) => {
+    const p = new Project(EXAMPLES['07_fetch']), c = new Check(p, p.verifies[0], 1, undefined, false, fine), rt = c.sim.robots.get('mate')!, hand = [...rt.model.order].find((e) => e.kind === 'Gripper')!; let widest = Infinity;
+    while (!c.done) { c.step(); if (c.sim.objects.get('soda')!.art!.root.p[2] > 0.2) widest = Math.min(widest, ...hand.fingers!.map((f) => rt.art.q[rt.art.dof[f]])); }
+    expect(widest).toBeGreaterThan(0.0197); expect(widest).toBeLessThan(0.0203); expect(c.result().ok).toBe(true);
+  });
+  const at = (p: [number, number, number], R: M3, h: [number, number, number] = [0.05, 0.05, 0.05]) => cylinderSide({ t: 'cyl', r: 0.02, h: 0.045 }, p, R, h, [0, 0, 0], I3, 0.002)!;
+  it('meets a face along a line, a corner post at an angle, and nothing when clear', () => {
+    const face = at([0.069, 0, 0], I3); expect(face.length).toBe(2); for (const h of face) { expect(h.gap).toBeCloseTo(-0.001, 9); expect(h.n[0]).toBeCloseTo(1, 9); }
+    const s = 0.05 + 0.0195 / Math.SQRT2, edge = at([s, s, 0], I3); expect(edge.length).toBe(2); for (const h of edge) { expect(h.gap).toBeCloseTo(-0.0005, 9); expect(h.n[0]).toBeCloseTo(Math.SQRT1_2, 9); }
+    expect(at([0.08, 0, 0], I3)).toEqual([]);
+  });
+  it('a can lying across a narrow beam touches it at both edges of the beam', () => {
+    const lying: M3 = [0, 0, 1, 0, 1, 0, -1, 0, 0], c = at([0, 0, 0.0695], lying, [0.02, 0.3, 0.05]); expect(c.map((h) => h.p[0]).sort((a, b) => a - b)).toEqual([expect.closeTo(-0.02, 9), expect.closeTo(0.02, 9)]); for (const h of c) expect(h.gap).toBeCloseTo(-0.0005, 9);
+  });
+});
+describe('the time step decides nothing', () => {
+  it.each(['01_hello_arm', '02_pick_and_place', '05_balance', '08_my_robot', '09_limits'])('%s', (ex) => { const p = new Project(EXAMPLES[ex]), k = converge(p, p.verifies[0]); expect(k.same).toBe(true); expect(k.claims.filter((c) => c.tight)).toEqual([]); });
+  it('the load of a moving motor is the same with finer physics', () => { const p = new Project(EXAMPLES['02_pick_and_place']), k = converge(p, p.verifies[0]).claims.find((c) => c.text.includes('load'))!; expect(k.drift!).toBeLessThan(0.01); });
 });

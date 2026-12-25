@@ -11,7 +11,7 @@
  */
 import { cos, sin } from './dmath';
 import { cross, dot, mToQuat, mm, mv, norm, quatToM, scale, sub, unit, type M3, type Pose, type Quat, type V3 } from './m3';
-import { boundR, boxBox, cylinderLine, raycast, supportPoints, surface, type Shape } from './shapes';
+import { boundR, boxBox, cylinderSide, raycast, supportPoints, surface, type Shape } from './shapes';
 
 export interface ColliderDef { shape: Shape; pose: Pose; friction: number; bounce?: number; tag: string }
 export interface LinkDef {
@@ -49,7 +49,7 @@ export interface Drive {
   limit: number; // torque or force available right now
 }
 export interface Contact { a: Collider; b: Collider; p: V3; n: V3; gap: number; fn: number; ft: number }
-export interface Collider { id: number; art: number; link: number; def: ColliderDef; r: number; p: V3; R: M3; group: number }
+export interface Collider { id: number; still: boolean; art: number; link: number; def: ColliderDef; r: number; p: V3; R: M3; group: number }
 
 const sq = Math.sqrt;
 
@@ -266,6 +266,14 @@ export class Articulation {
   }
 }
 
+/** Whether the ball around a collider stays clear of a box. Long walls have very large balls of their own, so this saves most of the work near them. */
+function clear(box: Collider, o: Collider, margin: number): boolean {
+  const s = box.def.shape; if (s.t !== 'box') return false;
+  const R = box.R, x = o.p[0] - box.p[0], y = o.p[1] - box.p[1], z = o.p[2] - box.p[2], r = o.r + margin;
+  const a = Math.abs(R[0] * x + R[3] * y + R[6] * z) - s.h[0], b = Math.abs(R[1] * x + R[4] * y + R[7] * z) - s.h[1], c = Math.abs(R[2] * x + R[5] * y + R[8] * z) - s.h[2];
+  return (a > 0 ? a * a : 0) + (b > 0 ? b * b : 0) + (c > 0 ? c * c : 0) > r * r;
+}
+
 interface Row {
   a: Articulation | null; Ja: Float64Array; Wa: Float64Array;
   b: Articulation | null; Jb: Float64Array; Wb: Float64Array;
@@ -281,6 +289,8 @@ export class World {
   contacts: Contact[] = [];
   gravity: V3; dt: number; iterations: number;
   time = 0; steps = 0;
+  /** Largest velocity error (m/s or rad/s) left by the last constraint solve, and the worst of the whole run. */
+  lastResidual = 0; worstResidual = 0;
   /** Impulses of the last step by pair of colliders, to start the next solve from. */
   private cache = new Map<number, { p: V3; w: V3 }[]>();
   private pool: Row[] = [];
@@ -292,7 +302,7 @@ export class World {
     if (opts.floor) this.floor = this.addCollider(-1, -1, { shape: { t: 'box', h: [1e3, 1e3, 1] }, pose: { p: [0, 0, -1], R: [1, 0, 0, 0, 1, 0, 0, 0, 1] }, friction: opts.floor.friction, bounce: opts.floor.bounce, tag: 'floor' });
   }
   private addCollider(art: number, link: number, def: ColliderDef): Collider {
-    const c: Collider = { id: this.colliders.length, art, link, def, r: boundR(def.shape), p: def.pose.p, R: def.pose.R, group: art };
+    const c: Collider = { id: this.colliders.length, still: art < 0 || (this.arts[art].def.fixed && !this.arts[art].ancestors[link].length), art, link, def, r: boundR(def.shape), p: def.pose.p, R: def.pose.R, group: art };
     this.colliders.push(c); return c;
   }
   addStatic(def: ColliderDef) { return this.addCollider(-1, -1, def); }
@@ -315,8 +325,8 @@ export class World {
     const out: Contact[] = [], cs = this.colliders, margin = 0.002;
     for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
       const A = cs[i], B = cs[j];
-      if (A.group === B.group) continue; // same robot, or both part of the scenery
-      if (A !== this.floor) { const d = sub(A.p, B.p), r = A.r + B.r + margin; if (dot(d, d) > r * r) continue; }
+      if (A.group === B.group || (A.still && B.still)) continue; // same robot, or both part of the scenery
+      if (A !== this.floor) { const d = sub(A.p, B.p), r = A.r + B.r + margin; if (dot(d, d) > r * r || clear(A, B, margin) || clear(B, A, margin)) continue; }
       else if (B.p[2] - B.r > margin) continue;
       this.pair(A, B, margin, out);
     }
@@ -331,8 +341,8 @@ export class World {
     const probe = (S: Collider, T: Collider) => {
       const ss = S.def.shape, ts = T.def.shape, fromA = T === A, c = surface(ts, T.p, T.R, S.p);
       if (ss.t === 'sphere') { if (c.gap - ss.r < margin) put(sub(S.p, scale(c.n, ss.r)), c.n, c.gap - ss.r, fromA); return; }
+      if (ss.t === 'cyl' && ts.t === 'box' && T !== this.floor) { const side = cylinderSide(ss, S.p, S.R, ts.h, T.p, T.R, margin); if (side) { for (const h of side) put(h.p, h.n, h.gap, fromA); return; } }
       const pts = supportPoints(ss, S.p, S.R, c.n);
-      if (ss.t === 'cyl' && ts.t === 'box' && T !== this.floor) pts.push(...cylinderLine(ss, S.p, S.R, c.n, ts.h, T.p, T.R));
       for (const q of pts) { const f = surface(ts, T.p, T.R, q); if (f.gap < margin && dot(f.n, c.n) > 0.2) put(q, f.n, f.gap, fromA); }
     };
     if (sa.t === 'sphere') { probe(A, B); return; }
@@ -435,7 +445,9 @@ export class World {
     });
     // Rows that cannot be satisfied at all (both sides fixed) have diag 0 and are skipped.
     const rows = this.pool, m = this.used;
-    for (let it = 0; it < this.iterations; it++) {
+    // Easy steps stop after a few sweeps. Hard ones (tall stacks, a heavy box on a light one) may take up to ten times the budget.
+    let left = 0;
+    for (let it = 0; it < this.iterations * 10; it++) {
       let worst = 0;
       for (let i = 0; i < m; i++) {
         const r = rows[i];
@@ -457,8 +469,10 @@ export class World {
         const d = l - r.lam;
         if (d !== 0) { this.applyImpulse(r, d); worst = Math.max(worst, Math.abs(d) * r.diag); }
       }
-      if (worst < 1e-7) break;
+      left = worst;
+      if (worst < (it < this.iterations - 1 ? 1e-7 : 1e-4)) break;
     }
+    this.lastResidual = left; if (left > this.worstResidual) this.worstResidual = left;
     for (const [r, A, k] of drives) A.driveImpulse[k] = r.lam;
     for (const [r, A, k] of fr) A.frictionImpulse[k] = r.lam;
     for (const [r, A, c] of coup) A.coupleImpulse[c] = r.lam;

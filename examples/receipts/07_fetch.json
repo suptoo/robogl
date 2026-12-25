@@ -1,5 +1,5 @@
 {
-  "robogl": "0.1.0",
+  "robogl": "0.2.0",
   "source": "86cfd481e5a6eab2c25da762ff206fed574139fe18300426ee92c446bdd23a11",
   "runs": [
     {
@@ -7,7 +7,7 @@
       "seed": 1,
       "passed": true,
       "time": 13.975,
-      "trace": "119bd2860ffa899f52c5157655eaf9a6af800d6e028a034658522f18f43eb717"
+      "trace": "46938826e4d90a8cbb4df927f8c6ab4166c1dfd8fd64e1f141c4ce08346e661e"
     }
   ]
 }

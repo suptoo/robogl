@@ -1,5 +1,6 @@
 // A robot on two wheels falls over unless something catches it 200 times a second.
 scene Hall {
+  wind: (2.5m/s, 0, 0)        // a steady draught from behind
   Balance2 bot
 }
 
@@ -25,7 +26,7 @@ verify "it stays up for ten seconds" {
   run balance
   limit: 10s
   always bot.tilt < 12deg
-  always distance(flat(bot), (0, 0, 0)) < 40cm
+  always distance(flat(bot), (0, 0, 0)) < 48cm
 }
 
 stress "with extra weight up high" {

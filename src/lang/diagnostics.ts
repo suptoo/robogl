@@ -11,6 +11,8 @@ export interface Diagnostic {
 export const NOSPAN: Span = { start: 0, end: 0, line: 1, col: 1 };
 
 export class RoboError extends Error {
+  /** How far a target was missed, when that is what went wrong. */
+  miss?: number;
   constructor(public code: string, message: string, public span: Span = NOSPAN, public fix?: string) {
     super(message);
   }
